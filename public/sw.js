@@ -1,6 +1,6 @@
 /* Service worker SANTOSO: hanya mempercepat aset statis dan menampilkan halaman offline.
    Halaman dan data (Inertia/API) selalu diambil dari server, tidak pernah disimpan. */
-const VERSI = 'santoso-v5';
+const VERSI = 'santoso-v7';
 const OFFLINE = '/offline.html';
 const ASET = [OFFLINE, '/icons/icon-192.png', '/images/santoso-mark.svg', '/images/maskot-normal.webp', '/images/maskot-tutup.webp', '/images/maskot-tunjuk.webp', '/images/maskot-intip.webp', '/images/maskot-sedih.webp', '/images/maskot-lambai.webp', '/images/maskot-bawah.webp'];
 
@@ -42,4 +42,36 @@ self.addEventListener('fetch', (e) => {
             ),
         );
     }
+});
+
+
+/* Notifikasi HP (Web Push) */
+self.addEventListener('push', (e) => {
+    let d = {};
+    try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+    e.waitUntil(
+        self.registration.showNotification(d.title || 'SANTOSo', {
+            body: d.body || '',
+            icon: '/icons/icon-192.png',
+            badge: '/images/santoso-mark.png',
+            tag: d.tag || 'santoso',
+            renotify: true,
+            data: { url: d.url || '/' },
+        }),
+    );
+});
+
+self.addEventListener('notificationclick', (e) => {
+    e.notification.close();
+    const tujuan = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+    e.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => {
+            for (const w of ws) {
+                if (w.url.startsWith(self.location.origin) && 'focus' in w) {
+                    return w.navigate(tujuan).then((c) => (c || w).focus()).catch(() => w.focus());
+                }
+            }
+            return self.clients.openWindow(tujuan);
+        }),
+    );
 });

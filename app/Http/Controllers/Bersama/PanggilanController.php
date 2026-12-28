@@ -73,6 +73,9 @@ class PanggilanController extends Controller
         $sudahAktif = PanggilanSiswa::where('status', 'dipanggil')->whereIn('siswa_id', $dipilih)->pluck('siswa_id')->all();
         $baru = array_values(array_diff($dipilih, $sudahAktif));
 
+        $push = app(\App\Services\Push\PushService::class);
+        $labelDari = $dari === 'bk' ? 'BK' : 'Tata Tertib';
+
         foreach ($baru as $siswaId) {
             PanggilanSiswa::create([
                 'tahun_ajaran_id' => $ta->id,
@@ -84,6 +87,14 @@ class PanggilanController extends Controller
                 'status' => 'dipanggil',
                 'dipanggil_at' => now(),
             ]);
+
+            $push->kirimKeUser(
+                \App\Models\Siswa::whereKey($siswaId)->value('user_id'),
+                "Panggilan dari {$labelDari}",
+                ($validated['alasan'] ?? null) ?: 'Anda dipanggil. Silakan menghadap sekarang.',
+                '/dashboard',
+                'panggilan'
+            );
         }
 
         $pesan = count($baru).' siswa dipanggil.';

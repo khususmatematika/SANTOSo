@@ -191,6 +191,15 @@ class PiketService
             'dikirim_oleh' => $pengirim->id,
         ]);
 
+        // Notifikasi ke HP guru (bila sudah mengaktifkannya).
+        app(\App\Services\Push\PushService::class)->kirimKeUser(
+            $guru->user_id ?? $guru->user?->id,
+            'Pengingat dari Piket KBM',
+            "Jurnal & kehadiran siswa belum diisi: {$daftar}",
+            '/guru/jurnal',
+            'piket-jurnal'
+        );
+
         return ['hasil' => 'dikirim', 'pesan' => 'Pengingat terkirim.'];
     }
 

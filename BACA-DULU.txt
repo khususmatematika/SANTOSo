@@ -1,17 +1,30 @@
-PATCH v5.35 - Balon ucapan diberi jarak dari maskot (sudah berisi v5.27 sampai v5.34)
+PATCH v5.37 - ANIMASI LOGO SAAT DIBUKA + IKON TAJAM
+===================================================
+Dipasang di atas v5.36 (notifikasi HP).
 
-Pasang v5.35 saja.
+ISI
+1. Layar pembuka berlogo: saat SANTOSo dibuka, muncul latar biru tua, logo elang membesar
+   lalu berkilau, tulisan SANTOSo muncul huruf demi huruf, baru masuk ke halaman.
+   Tampil sekali per sesi (tidak berulang saat pindah halaman), sekitar 2 detik.
+   Bila pengguna menyalakan "kurangi gerakan" di HP, animasinya dipersingkat.
+2. Layar putih dengan logo buram saat membuka aplikasi dari ikon (splash Android) diperbaiki:
+   - latar splash sekarang biru tua (sama dengan layar pembuka berlogo), jadi tidak ada kedip putih.
+   - ikon logo dibuat ulang tajam (192, 256, 384, 512 px) dan tanpa kotak.
+   - nama aplikasi di HP: SANTOSo.
 
-CARA PASANG:
-1. Salin folder "public" dan "resources" ke C:\laragon\www\santoso (timpa).
+LANGKAH
+1. Timpa folder public, resources ke C:\laragon\www\santoso
 2. npm run build
 3. php artisan optimize:clear
-(tidak perlu migrate)
 
-ISI:
-- Balon ucapan kini menjadi bagian dari maskot: berada di sisi kiri kepala dengan ekor menunjuk ke wajah, sehingga jelas maskot yang berbicara.
-- Laptop dan HP memakai balon yang sama; di HP balon tidak lagi menutupi maskot (letaknya di kiri kepala dan lebarnya dibatasi).
-- Teks berganti dengan transisi halus mengikuti pose.
+PENTING (agar splash HP ikut berubah)
+Android menyimpan ikon dan warna splash saat aplikasi dipasang. Setelah patch ini:
+- Hapus aplikasi SANTOSo dari layar utama (Copot pemasangan), lalu pasang ulang dari Chrome
+  (menu titik tiga > Pasang aplikasi). Cukup sekali.
+- Bila tidak mau pasang ulang, biasanya Chrome memperbarui sendiri dalam 1 sampai 3 hari.
+- Layar pembuka berlogo (poin 1) langsung berlaku tanpa pasang ulang setelah npm run build.
 
-CATATAN: belum diuji di aplikasi asli, hanya dicek tampilan di sandbox.
-- v5.35: balon digeser lebih ke kiri dengan jarak dari kepala sehingga tidak menyentuh/menutupi maskot di layar HP sempit.
+CATATAN
+- Android tidak mengizinkan animasi pada splash bawaan sistem; karena itu animasinya dibuat
+  sebagai layar pembuka di dalam aplikasi, yang mulus menyambung dari splash biru tua.
+- Belum diuji di HP sungguhan (hanya dicek tampilannya di browser percobaan).

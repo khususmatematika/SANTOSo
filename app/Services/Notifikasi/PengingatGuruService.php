@@ -23,6 +23,14 @@ class PengingatGuruService
             $status = 'gagal';
         }
 
+        app(\App\Services\Push\PushService::class)->kirimKeUser(
+            $guru->user_id ?? $guru->user?->id,
+            'Pengingat pengisian nilai',
+            "Progress input nilai Anda baru {$progress}%. Mohon segera dilengkapi.",
+            '/dashboard',
+            'pengingat-nilai'
+        );
+
         NotifikasiLog::create([
             'guru_id' => $guru->id,
             'tahun_ajaran_id' => $tahunAjaranAktif->id,

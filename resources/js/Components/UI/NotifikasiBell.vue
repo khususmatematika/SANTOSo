@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import MaterialIcon from '@/Components/UI/MaterialIcon.vue';
+import PushToggle from '@/Components/UI/PushToggle.vue';
 
 // Lonceng notifikasi tunggal SANTOSO: notifikasi aplikasi (termasuk Bank Soal) + pengingat piket KBM untuk guru.
 const page = usePage();
@@ -127,6 +128,8 @@ onBeforeUnmount(() => {
                     <p v-if="!daftar.length && !pengingat.length" class="px-4 py-8 text-center text-sm text-neutral-500">Belum ada notifikasi.</p>
                 </template>
             </div>
+
+            <PushToggle />
         </div>
     </div>
 </template>

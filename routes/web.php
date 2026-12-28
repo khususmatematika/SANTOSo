@@ -58,6 +58,12 @@ Route::get('/', function () {
 });
 
 Route::middleware('auth')->group(function () {
+    // Notifikasi HP (Web Push)
+    Route::get('/push/kunci', [\App\Http\Controllers\Bersama\PushController::class, 'kunci'])->name('push.kunci');
+    Route::post('/push/langganan', [\App\Http\Controllers\Bersama\PushController::class, 'simpan'])->name('push.simpan');
+    Route::delete('/push/langganan', [\App\Http\Controllers\Bersama\PushController::class, 'hapus'])->name('push.hapus');
+    Route::post('/push/uji', [\App\Http\Controllers\Bersama\PushController::class, 'uji'])->name('push.uji');
+
     // Kembali dari mode beralih akun (boleh diakses akun yang sedang disamarkan)
     Route::post('/beralih-akun/kembali', [BeralihAkunController::class, 'kembali'])->name('beralih-akun.kembali');
 
