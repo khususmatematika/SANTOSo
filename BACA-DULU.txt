@@ -1,0 +1,17 @@
+PATCH v5.35 - Balon ucapan diberi jarak dari maskot (sudah berisi v5.27 sampai v5.34)
+
+Pasang v5.35 saja.
+
+CARA PASANG:
+1. Salin folder "public" dan "resources" ke C:\laragon\www\santoso (timpa).
+2. npm run build
+3. php artisan optimize:clear
+(tidak perlu migrate)
+
+ISI:
+- Balon ucapan kini menjadi bagian dari maskot: berada di sisi kiri kepala dengan ekor menunjuk ke wajah, sehingga jelas maskot yang berbicara.
+- Laptop dan HP memakai balon yang sama; di HP balon tidak lagi menutupi maskot (letaknya di kiri kepala dan lebarnya dibatasi).
+- Teks berganti dengan transisi halus mengikuti pose.
+
+CATATAN: belum diuji di aplikasi asli, hanya dicek tampilan di sandbox.
+- v5.35: balon digeser lebih ke kiri dengan jarak dari kepala sehingga tidak menyentuh/menutupi maskot di layar HP sempit.

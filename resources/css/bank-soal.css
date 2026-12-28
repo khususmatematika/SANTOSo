@@ -1,0 +1,94 @@
+/*
+ * Gaya modul Bank Soal. Semua kelas komponen dibatasi di dalam
+ * pembungkus .bs-app agar tidak mengubah tampilan halaman SANTOSO lainnya.
+ */
+.bs-app {
+    --c-canvas: 246 248 252;
+    --c-surface: 255 255 255;
+    --c-surface-2: 241 244 251;
+    --c-line: 226 232 244;
+    --c-ink: 15 23 42;
+    --c-ink-soft: 71 85 105;
+    --c-ink-faint: 100 116 139;
+    color: rgb(var(--c-ink));
+}
+
+.bs-app .btn,
+.bs-app .btn-primary,
+.bs-app .btn-secondary,
+.bs-app .btn-ghost,
+.bs-app .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition duration-150 disabled:pointer-events-none disabled:opacity-50;
+}
+
+.bs-app .card {
+    @apply rounded-card border border-line bg-surface shadow-soft;
+}
+.bs-app .btn-primary {
+    @apply border-0 bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800;
+}
+.bs-app .btn-secondary {
+    @apply border border-line bg-surface text-ink hover:bg-surface-2;
+}
+.bs-app .btn-ghost {
+    @apply bg-transparent text-ink-soft hover:bg-surface-2 hover:text-ink;
+}
+.bs-app .btn-danger {
+    @apply bg-danger-600 text-white hover:bg-danger-700;
+}
+.bs-app .btn-sm {
+    @apply !rounded-lg !px-3 !py-1.5 !text-xs;
+}
+.bs-app .btn-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface-2 hover:text-ink disabled:opacity-50;
+}
+
+.bs-app .label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+}
+.bs-app .input {
+    @apply block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint transition focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-500/15 disabled:bg-surface-2;
+}
+.bs-app .input-error {
+    @apply border-danger-500 focus:border-danger-500 focus:ring-danger-500/15;
+}
+.bs-app .hint {
+    @apply mt-1 text-xs text-ink-faint;
+}
+.bs-app .error-text {
+    @apply mt-1.5 text-xs font-medium text-danger-600;
+}
+
+.bs-app .table-wrap {
+    @apply overflow-x-auto;
+}
+.bs-app .table {
+    @apply w-full min-w-[640px] text-left text-sm;
+}
+.bs-app .table thead th {
+    @apply whitespace-nowrap border-b border-line bg-surface-2 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-faint;
+}
+.bs-app .table tbody td {
+    @apply border-b border-line px-4 py-3 align-middle text-ink;
+}
+.bs-app .table tbody tr:last-child td {
+    @apply border-b-0;
+}
+.bs-app .table tbody tr:hover {
+    @apply bg-surface-2/60;
+}
+
+.bs-app .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+}
+
+@keyframes bs-skeleton {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}
+.bs-app .skeleton {
+    background: linear-gradient(90deg, rgb(var(--c-surface-2)) 25%, rgb(var(--c-line)) 37%, rgb(var(--c-surface-2)) 63%);
+    background-size: 200% 100%;
+    animation: bs-skeleton 1.4s ease infinite;
+    border-radius: 0.5rem;
+}

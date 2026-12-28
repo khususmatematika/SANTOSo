@@ -1,0 +1,107 @@
+@import './bank-soal.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    font-size: 20px;
+    line-height: 1;
+    vertical-align: middle;
+    user-select: none;
+}
+
+@layer base {
+    html { -webkit-text-size-adjust: 100%; }
+    body { @apply bg-[#F1F5F9] text-neutral-800; }
+
+    input[type='number']::-webkit-outer-spin-button,
+    input[type='number']::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    input[type='number'] { -moz-appearance: textfield; }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { @apply rounded-full bg-neutral-300; }
+    ::-webkit-scrollbar-thumb:hover { @apply bg-neutral-400; }
+    ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer components {
+    .card {
+        @apply rounded-xl border border-neutral-200 bg-white shadow-card;
+    }
+
+    .input-field {
+        @apply block w-full rounded-lg border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 shadow-sm placeholder:text-neutral-400 focus:border-primary-700 focus:ring-2 focus:ring-primary-700/20;
+    }
+
+    .btn-primary {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/40 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-secondary {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:border-primary-200 hover:bg-primary-50 hover:text-primary-900 focus:outline-none focus:ring-2 focus:ring-primary-700/20 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-danger {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500/40 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-ghost {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100;
+    }
+
+    /* Tombol aksi ikon pada tabel/kartu: selalu terlihat, warna menunjukkan fungsi */
+    .btn-icon {
+        @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-base shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary-700/30 disabled:cursor-not-allowed disabled:opacity-40;
+    }
+
+    .btn-icon-edit {
+        @apply border-primary-100 bg-primary-50 text-primary-800 hover:border-primary-700 hover:bg-primary-900 hover:text-white;
+    }
+
+    .btn-icon-primary {
+        @apply border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-600 hover:bg-emerald-600 hover:text-white;
+    }
+
+    .btn-icon-danger {
+        @apply border-red-100 bg-red-50 text-danger hover:border-danger hover:bg-danger hover:text-white;
+    }
+
+    .btn-icon-warn {
+        @apply border-amber-100 bg-amber-50 text-amber-700 hover:border-amber-500 hover:bg-amber-500 hover:text-white;
+    }
+
+    /* Tombol aksi berlabel (mis. Koordinasi, Detail) */
+    .btn-action {
+        @apply inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-900 shadow-sm transition-colors hover:border-primary-700 hover:bg-primary-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-primary-700/30;
+    }
+
+    .badge {
+        @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+    }
+}
+
+/* Animasi latar halaman login */
+.blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(60px);
+    opacity: 0.55;
+    animation: blob-float 14s ease-in-out infinite;
+}
+.blob-1 { width: 22rem; height: 22rem; background: #3755c3; top: -6rem; left: -6rem; }
+.blob-2 { width: 18rem; height: 18rem; background: #10b981; bottom: -4rem; right: -3rem; animation-delay: -5s; opacity: 0.35; }
+.blob-3 { width: 16rem; height: 16rem; background: #5570e0; top: 40%; left: 45%; animation-delay: -9s; opacity: 0.4; }
+
+@keyframes blob-float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(30px, -40px) scale(1.08); }
+    66% { transform: translate(-25px, 25px) scale(0.94); }
+}
+
+/* Sidebar tetap bisa digulir, tetapi batang gulirnya disembunyikan: yang tampak hanya satu scrollbar (isi halaman). */
+.tanpa-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.tanpa-scrollbar::-webkit-scrollbar { display: none; }
