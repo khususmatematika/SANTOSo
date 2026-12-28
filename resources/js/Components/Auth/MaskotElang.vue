@@ -57,6 +57,10 @@ const poses = [
 .balon::after { content: ''; position: absolute; right: -5px; top: 60%; width: 11px; height: 11px; background: #fff; border-radius: 0 3px 0 0; transform: rotate(45deg); }
 .balon-enter-active, .balon-leave-active { transition: opacity 0.18s ease; }
 .balon-enter-from, .balon-leave-to { opacity: 0; }
-@media (min-width: 1024px) { .balon { top: 10%; max-width: 13rem; font-size: 0.875rem; padding: 0.6rem 0.9rem; } }
+@media (min-width: 1024px) {
+    /* laptop: balon di atas kepala (tidak menutupi teks di kiri), ekor menunjuk ke bawah */
+    .balon { right: auto; left: 50%; top: -3.4rem; transform: translateX(-50%); max-width: 15rem; text-align: center; font-size: 0.875rem; padding: 0.6rem 0.9rem; }
+    .balon::after { right: auto; left: 50%; top: auto; bottom: -5px; margin-left: -5px; border-radius: 0 0 3px 0; }
+}
 @media (prefers-reduced-motion: reduce) { .pose, .balon-enter-active, .balon-leave-active { transition: none; } }
 </style>

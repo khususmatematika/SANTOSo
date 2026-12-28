@@ -19,7 +19,7 @@ const uid = 'sg' + Math.random().toString(36).slice(2, 8);
 
 <template>
     <div class="adegan" :class="['f-' + fase, { bergerak: fase === 'jalan' || fase === 'masuk', potret }]">
-        <svg :viewBox="potret ? '200 20 600 540' : geser ? '200 0 1000 560' : bagian === 'kanan' ? '330 0 670 560' : '0 0 1000 560'" :preserveAspectRatio="potret ? 'xMidYMax meet' : geser ? 'xMinYMax slice' : 'xMidYMax slice'" class="h-full w-full" role="img" aria-label="Dua siswa berjalan menuju gerbang SMA Negeri 1 Turen">
+        <svg :viewBox="potret ? '200 20 600 540' : geser ? '275 0 1000 560' : bagian === 'kanan' ? '330 0 670 560' : '0 0 1000 560'" :preserveAspectRatio="potret ? 'xMidYMax meet' : geser ? 'xMinYMax slice' : 'xMidYMax slice'" class="h-full w-full" role="img" aria-label="Dua siswa berjalan menuju gerbang SMA Negeri 1 Turen">
             <defs>
                 <linearGradient :id="uid + '-langit'" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0" stop-color="#5fb4f5" />
