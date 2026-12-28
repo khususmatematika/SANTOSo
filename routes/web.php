@@ -58,10 +58,6 @@ Route::get('/', function () {
 });
 
 Route::middleware('auth')->group(function () {
-    // Wajib ganti kata sandi pada login pertama (semua peran selain siswa; siswa lewat Lengkapi Data)
-    Route::get('/ganti-password', [\App\Http\Controllers\Auth\GantiPasswordWajibController::class, 'tampil'])->name('password.wajib');
-    Route::post('/ganti-password', [\App\Http\Controllers\Auth\GantiPasswordWajibController::class, 'simpan'])->name('password.wajib.simpan');
-
     // Notifikasi HP (Web Push)
     Route::get('/push/kunci', [\App\Http\Controllers\Bersama\PushController::class, 'kunci'])->name('push.kunci');
     Route::post('/push/langganan', [\App\Http\Controllers\Bersama\PushController::class, 'simpan'])->name('push.simpan');
@@ -116,6 +112,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         ->name('tahun-ajaran.aktifkan');
     Route::post('tahun-ajaran/{tahun_ajaran}/ganti-semester', [TahunAjaranController::class, 'gantiSemester'])->name('tahun-ajaran.ganti-semester');
 
+    // Kenaikan Kelas (pindah anggota kelas antar tahun ajaran + nonaktifkan akun lulusan)
+    Route::get('kenaikan-kelas', [\App\Http\Controllers\Admin\KenaikanKelasController::class, 'index'])->name('kenaikan-kelas.index');
+    Route::post('kenaikan-kelas', [\App\Http\Controllers\Admin\KenaikanKelasController::class, 'proses'])->name('kenaikan-kelas.proses');
+    Route::post('kenaikan-kelas/nonaktifkan-lulusan', [\App\Http\Controllers\Admin\KenaikanKelasController::class, 'nonaktifkanLulusan'])->name('kenaikan-kelas.nonaktifkan-lulusan');
+
     // Data Pengguna (Modul 3, + NIP di Modul 4 perbaikan)
     Route::resource('pengguna', PenggunaController::class)->except(['show']);
     Route::get('pengguna-template/download', [PenggunaController::class, 'downloadTemplate'])->name('pengguna.template');
@@ -146,6 +147,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::put('kelas-reguler/{kelas_reguler}', [KelasRegulerController::class, 'update'])->name('kelas-reguler.update');
     Route::delete('kelas-reguler/{kelas_reguler}', [KelasRegulerController::class, 'destroy'])->name('kelas-reguler.destroy');
     Route::post('kelas-reguler/{kelas_reguler}/anggota/import', [KelasRegulerController::class, 'importAnggota'])->name('kelas-reguler.anggota.import');
+    Route::delete('kelas-reguler/{kelas_reguler}/anggota', [KelasRegulerController::class, 'hapusSemuaAnggota'])->name('kelas-reguler.anggota.destroy-semua');
     Route::delete('kelas-reguler/{kelas_reguler}/anggota/{anggota_kelas}', [KelasRegulerController::class, 'hapusAnggota'])->name('kelas-reguler.anggota.destroy');
     Route::get('kelas-reguler-template/download', [KelasRegulerController::class, 'downloadTemplate'])->name('kelas-reguler.template');
     Route::post('kelas-reguler/import', [KelasRegulerController::class, 'import'])->name('kelas-reguler.import');
@@ -157,6 +159,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::put('kelas-pilihan/{kelas_pilihan}', [KelasPilihanController::class, 'update'])->name('kelas-pilihan.update');
     Route::delete('kelas-pilihan/{kelas_pilihan}', [KelasPilihanController::class, 'destroy'])->name('kelas-pilihan.destroy');
     Route::post('kelas-pilihan/{kelas_pilihan}/anggota/import', [KelasPilihanController::class, 'importAnggota'])->name('kelas-pilihan.anggota.import');
+    Route::delete('kelas-pilihan/{kelas_pilihan}/anggota', [KelasPilihanController::class, 'hapusSemuaAnggota'])->name('kelas-pilihan.anggota.destroy-semua');
     Route::delete('kelas-pilihan/{kelas_pilihan}/anggota/{anggota_kelas}', [KelasPilihanController::class, 'hapusAnggota'])->name('kelas-pilihan.anggota.destroy');
     Route::get('kelas-pilihan-template/download', [KelasPilihanController::class, 'downloadTemplate'])->name('kelas-pilihan.template');
     Route::post('kelas-pilihan/import', [KelasPilihanController::class, 'import'])->name('kelas-pilihan.import');

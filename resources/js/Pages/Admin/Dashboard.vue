@@ -50,6 +50,7 @@ const kelompok = [
         judul: 'Akademik',
         item: [
             { label: 'Tahun Ajaran', route: 'admin.tahun-ajaran.index', icon: 'calendar_today' },
+            { label: 'Kenaikan Kelas', route: 'admin.kenaikan-kelas.index', icon: 'upgrade' },
             { label: 'Kelas Reguler', route: 'admin.kelas-reguler.index', icon: 'apartment' },
             { label: 'Kelas Pilihan', route: 'admin.kelas-pilihan.index', icon: 'domain' },
             { label: 'Pembelajaran', route: 'admin.pembelajaran.index', icon: 'assignment' },

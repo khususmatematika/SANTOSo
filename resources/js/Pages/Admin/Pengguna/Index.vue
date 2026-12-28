@@ -152,9 +152,8 @@ const penggunaTersaring = computed(() => {
                         <span class="font-semibold text-neutral-800">{{ p.nama }}</span>
                         <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(p.status)">{{ p.status }}</span>
                     </div>
-                    <p class="mt-1 text-xs text-neutral-500">@{{ p.username }} &middot; {{ p.email }}</p>
+                    <p class="mt-1 text-xs text-neutral-500">@{{ p.username }}</p>
                     <p class="mt-1 text-xs text-neutral-500">Role: <span class="font-medium">{{ roleLabel(p.roles) }}</span></p>
-                    <p v-if="p.roles.includes('guru')" class="mt-1 text-xs text-neutral-500">NIP: {{ p.nip ?? '-' }}</p>
                     <div class="mt-3 flex justify-end gap-1 border-t border-neutral-100 pt-3">
                         <button v-if="$page.props.adalahAdminUtama && !p.roles.includes('admin') && p.status === 'aktif'" @click="beralih(p)" class="btn-icon btn-icon-warn" title="Masuk sebagai pengguna ini">
                                         <MaterialIcon name="switch_account" class="text-lg" />
@@ -171,30 +170,33 @@ const penggunaTersaring = computed(() => {
             </div>
 
             <div class="hidden overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-card md:block">
-                <table class="min-w-full divide-y divide-neutral-200 text-sm">
+                <table class="w-full table-fixed divide-y divide-neutral-200 text-sm">
+                    <colgroup>
+                        <col class="w-[20%]" />
+                        <col class="w-[28%]" />
+                        <col class="w-[24%]" />
+                        <col class="w-[10%]" />
+                        <col class="w-[18%]" />
+                    </colgroup>
                     <thead class="bg-neutral-50">
                         <tr>
-                            <th class="px-4 py-3 text-left font-medium text-neutral-600">Username</th>
-                            <th class="px-4 py-3 text-left font-medium text-neutral-600">Nama</th>
-                            <th class="px-4 py-3 text-left font-medium text-neutral-600">Role</th>
-                            <th class="px-4 py-3 text-left font-medium text-neutral-600">NIP</th>
-                            <th class="px-4 py-3 text-left font-medium text-neutral-600">Email</th>
-                            <th class="px-4 py-3 text-left font-medium text-neutral-600">Status</th>
-                            <th class="px-4 py-3 text-right font-medium text-neutral-600">Aksi</th>
+                            <th class="px-3 py-3 text-left font-medium text-neutral-600">Username</th>
+                            <th class="px-3 py-3 text-left font-medium text-neutral-600">Nama</th>
+                            <th class="px-3 py-3 text-left font-medium text-neutral-600">Role</th>
+                            <th class="px-3 py-3 text-left font-medium text-neutral-600">Status</th>
+                            <th class="px-2 py-3 text-right font-medium text-neutral-600">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-neutral-100">
                         <tr v-for="p in penggunaTersaring" :key="p.id" class="group hover:bg-neutral-50">
-                            <td class="px-4 py-3 text-neutral-600">{{ p.username }}</td>
-                            <td class="px-4 py-3 font-medium text-neutral-800">{{ p.nama }}</td>
-                            <td class="px-4 py-3 text-neutral-600">{{ roleLabel(p.roles) }}</td>
-                            <td class="px-4 py-3 text-neutral-600">{{ p.roles.includes('guru') ? (p.nip ?? '-') : '-' }}</td>
-                            <td class="px-4 py-3 text-neutral-600">{{ p.email }}</td>
-                            <td class="px-4 py-3">
+                            <td class="whitespace-nowrap px-3 py-3 text-neutral-600">{{ p.username }}</td>
+                            <td class="px-3 py-3 font-medium text-neutral-800">{{ p.nama }}</td>
+                            <td class="px-3 py-3 text-neutral-600">{{ roleLabel(p.roles) }}</td>
+                            <td class="px-3 py-3">
                                 <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(p.status)">{{ p.status }}</span>
                             </td>
-                            <td class="px-4 py-3 text-right">
-                                <div class="flex justify-end gap-1">
+                            <td class="px-2 py-3 text-right">
+                                <div class="flex flex-nowrap justify-end gap-1 whitespace-nowrap">
                                     <button v-if="$page.props.adalahAdminUtama && !p.roles.includes('admin') && p.status === 'aktif'" @click="beralih(p)" class="btn-icon btn-icon-warn" title="Masuk sebagai pengguna ini">
                                         <MaterialIcon name="switch_account" class="text-lg" />
                                     </button>
@@ -208,7 +210,7 @@ const penggunaTersaring = computed(() => {
                             </td>
                         </tr>
                         <tr v-if="penggunaTersaring.length === 0">
-                            <td colspan="7" class="px-4 py-8 text-center text-neutral-400">Tidak ada pengguna di kelompok ini.</td>
+                            <td colspan="5" class="px-4 py-8 text-center text-neutral-400">Tidak ada pengguna di kelompok ini.</td>
                         </tr>
                     </tbody>
                 </table>

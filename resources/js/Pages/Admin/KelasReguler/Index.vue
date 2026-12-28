@@ -47,6 +47,12 @@ function openImportAnggota(k) {
     showImportAnggotaModal.value = true;
 }
 
+function hapusSemuaAnggota(k) {
+    if (!k.jumlah_siswa) return;
+    if (!confirm(`Keluarkan SEMUA ${k.jumlah_siswa} anggota dari kelas "${k.nama_kelas}"?\n\nData siswanya tidak dihapus, hanya keanggotaan di kelas ini. Setelah itu Anda bisa menambahkan anggota lagi lewat NIS.`)) return;
+    router.delete(route('admin.kelas-reguler.anggota.destroy-semua', k.id), { preserveScroll: true });
+}
+
 function hapusAnggota(k, anggota) {
     if (!confirm(`Keluarkan "${anggota.nama}" dari kelas "${k.nama_kelas}"?`)) return;
     router.delete(route('admin.kelas-reguler.anggota.destroy', [k.id, anggota.id]), { preserveScroll: true });
@@ -158,7 +164,10 @@ function tingkatBadgeClass(tingkat) {
                                             <button @click="openImportAnggota(k)" class="btn-icon btn-icon-primary" title="Tambah Anggota">
                                                 <MaterialIcon name="person_add" class="text-lg" />
                                             </button>
-                                            <button @click="openEdit(k)" class="btn-icon btn-icon-edit" title="Edit Kelas">
+                                            <button v-if="k.jumlah_siswa" @click="hapusSemuaAnggota(k)" class="btn-icon btn-icon-danger" title="Hapus Semua Anggota">
+                                <MaterialIcon name="delete_sweep" class="text-lg" />
+                            </button>
+                            <button @click="openEdit(k)" class="btn-icon btn-icon-edit" title="Edit Kelas">
                                                 <MaterialIcon name="edit" class="text-lg" />
                                             </button>
                                             <button @click="hapus(k)" class="btn-icon btn-icon-danger" title="Hapus Kelas">
@@ -212,6 +221,9 @@ function tingkatBadgeClass(tingkat) {
                             </button>
                             <button @click="openImportAnggota(k)" class="btn-icon btn-icon-primary h-9 w-9" title="Tambah Anggota">
                                 <MaterialIcon name="person_add" class="text-lg" />
+                            </button>
+                            <button v-if="k.jumlah_siswa" @click="hapusSemuaAnggota(k)" class="btn-icon btn-icon-danger h-9 w-9" title="Hapus Semua Anggota">
+                                <MaterialIcon name="delete_sweep" class="text-lg" />
                             </button>
                             <button @click="openEdit(k)" class="btn-icon btn-icon-edit h-9 w-9" title="Edit Kelas">
                                 <MaterialIcon name="edit" class="text-lg" />

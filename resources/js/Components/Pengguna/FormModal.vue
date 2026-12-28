@@ -140,11 +140,9 @@ function submit() {
                     <p v-if="form.errors.roles" class="mt-1 text-xs text-red-600">{{ form.errors.roles }}</p>
                 </div>
 
-                <div v-if="form.roles.includes('guru')">
-                    <label class="block text-sm font-medium text-neutral-700">NIP</label>
-                    <input v-model="form.nip" type="text" class="input-field mt-1" />
-                    <p v-if="form.errors.nip" class="mt-1 text-xs text-red-600">{{ form.errors.nip }}</p>
-                </div>
+                <p v-if="form.roles.some((r) => r !== 'siswa' && r !== 'orang_tua')" class="rounded-lg bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
+                    <b>NIP</b> terisi otomatis dari username: bila username berupa angka maka itu NIP-nya, bila berupa nama maka NIP kosong.
+                </p>
 
                 <div v-if="portal">
                     <label class="block text-sm font-medium text-neutral-700">

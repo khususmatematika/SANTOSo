@@ -34,7 +34,8 @@ class PenggunaController extends Controller
                     'email' => $u->email,
                     'status' => $u->status,
                     'roles' => $roles,
-                    'nip' => $u->guru?->nip,
+                    // Siswa dan orang tua tanpa NIP; peran lain: NIP = username bila angka, jika nama maka kosong.
+                    'nip' => $roles->diff(['siswa', 'orang_tua'])->isEmpty() ? null : Guru::nipDariUsername($u->username),
                     'siswa_ids' => $roles->contains('siswa')
                         ? array_values(array_filter([$u->siswa?->id]))
                         : ($roles->contains('orang_tua') ? $u->anak->pluck('id')->values()->all() : []),
@@ -134,10 +135,8 @@ class PenggunaController extends Controller
         $user->syncRoles($roles);
 
         if (in_array('guru', $roles, true)) {
-            Guru::updateOrCreate(
-                ['user_id' => $user->id],
-                ['nip' => $validated['nip'] ?? null]
-            );
+            // NIP selalu mengikuti username (angka = NIP, nama = kosong).
+            Guru::firstOrCreate(['user_id' => $user->id])->sinkronNip();
         }
 
         // Lepas tautan akun siswa lama, lalu pasang ulang bila role siswa.

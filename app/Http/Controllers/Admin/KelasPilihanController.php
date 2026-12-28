@@ -106,6 +106,16 @@ class KelasPilihanController extends Controller
         return back()->with('success', 'Siswa berhasil dikeluarkan dari kelas.');
     }
 
+    public function hapusSemuaAnggota(KelasPilihan $kelasPilihan): RedirectResponse
+    {
+        $jumlah = $kelasPilihan->anggotaKelas()->count();
+        $kelasPilihan->anggotaKelas()->delete();
+
+        activity('kelas')->causedBy(auth()->user())->log("Mengeluarkan semua anggota ({$jumlah} siswa) dari kelas {$kelasPilihan->nama_kelas}.");
+
+        return back()->with('success', "{$jumlah} anggota dikeluarkan dari kelas {$kelasPilihan->nama_kelas}. Data siswa tidak dihapus.");
+    }
+
     public function downloadTemplate(): StreamedResponse
     {
         return response()->streamDownload(function () {
