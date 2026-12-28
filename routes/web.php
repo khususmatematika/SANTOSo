@@ -58,6 +58,10 @@ Route::get('/', function () {
 });
 
 Route::middleware('auth')->group(function () {
+    // Wajib ganti kata sandi pada login pertama (semua peran selain siswa; siswa lewat Lengkapi Data)
+    Route::get('/ganti-password', [\App\Http\Controllers\Auth\GantiPasswordWajibController::class, 'tampil'])->name('password.wajib');
+    Route::post('/ganti-password', [\App\Http\Controllers\Auth\GantiPasswordWajibController::class, 'simpan'])->name('password.wajib.simpan');
+
     // Notifikasi HP (Web Push)
     Route::get('/push/kunci', [\App\Http\Controllers\Bersama\PushController::class, 'kunci'])->name('push.kunci');
     Route::post('/push/langganan', [\App\Http\Controllers\Bersama\PushController::class, 'simpan'])->name('push.simpan');

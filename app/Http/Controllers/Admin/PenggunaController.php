@@ -56,6 +56,7 @@ class PenggunaController extends Controller
                 'nama' => $validated['nama'],
                 'email' => $validated['email'],
                 'password' => $validated['password'],
+                'must_change_password' => true,
                 'status' => $validated['status'],
             ]);
 
@@ -75,7 +76,9 @@ class PenggunaController extends Controller
                 'nama' => $validated['nama'],
                 'email' => $validated['email'],
                 'status' => $validated['status'],
-                ...(filled($validated['password'] ?? null) ? ['password' => $validated['password']] : []),
+                ...(filled($validated['password'] ?? null)
+                    ? ['password' => $validated['password'], 'must_change_password' => (int) $pengguna->id !== (int) auth()->id()]
+                    : []),
             ]);
 
             $this->sinkronkanRoleDanRelasi($pengguna, $validated);

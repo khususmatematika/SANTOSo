@@ -105,6 +105,7 @@ class ImportPenggunaService
                         $data = ['nama' => $nama, 'email' => $email, 'status' => $status];
                         if (filled($password)) {
                             $data['password'] = $password;
+                            $data['must_change_password'] = true;
                         }
                         $user->update($data);
                     } else {
@@ -113,6 +114,7 @@ class ImportPenggunaService
                             'nama' => $nama,
                             'email' => $email,
                             'password' => filled($password) ? $password : Str::random(10),
+                            'must_change_password' => true,
                             'status' => $status,
                         ]);
                     }

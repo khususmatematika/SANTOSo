@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             SetTahunAjaranAktif::class,
+            \App\Http\Middleware\WajibGantiPassword::class,
         ]);
 
         $middleware->alias([

@@ -16,6 +16,7 @@ class AdminUserSeeder extends Seeder
                 'nama' => 'Administrator SANTOSO',
                 'password' => 'password123', // dibiarkan plain, cast 'hashed' di Model yang meng-hash otomatis
                 'status' => 'aktif',
+                'must_change_password' => true,
                 'email_verified_at' => now(),
             ]
         );

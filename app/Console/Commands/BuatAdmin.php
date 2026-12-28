@@ -24,6 +24,7 @@ class BuatAdmin extends Command
                 'nama' => $this->option('nama'),
                 'email' => $this->option('email') ?: $username.'@santoso.test',
                 'password' => $this->argument('password'),
+                'must_change_password' => true,
                 'status' => 'aktif',
                 'email_verified_at' => now(),
             ]
