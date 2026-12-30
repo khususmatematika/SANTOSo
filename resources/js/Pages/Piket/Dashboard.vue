@@ -83,22 +83,30 @@ const sesiSemua = computed(() =>
     props.guru.flatMap((g) => g.sesi.map((s) => ({ ...s, guru_id: g.guru_id, guru_status: g.status, bisa_diingatkan: g.bisa_diingatkan })))
 );
 
+// Jam pelajaran mengikuti jadwal yang ada. Celah antar jam (mis. 09:30-10:00) ditandai sebagai istirahat.
 const slotList = computed(() => {
     const peta = new Map();
     sesiSemua.value.forEach((s) => {
         if (!peta.has(s.jam)) peta.set(s.jam, []);
         peta.get(s.jam).push(s);
     });
+    let akhirSebelumnya = null;
     return [...peta.entries()]
         .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([jam, sesi], i) => ({
-            jam,
-            nomor: i + 1,
-            total: sesi.length,
-            belum: sesi.filter((x) => x.status === 'terlambat').length,
-            terisi: sesi.filter((x) => x.status === 'terisi' || x.status === 'tugas').length,
-            sesi,
-        }));
+        .map(([jam, sesi], i) => {
+            const mulai = jam.slice(0, 5);
+            const jeda = akhirSebelumnya && mulai > akhirSebelumnya ? `${akhirSebelumnya} - ${mulai}` : null;
+            akhirSebelumnya = jam.slice(8, 13);
+            return {
+                jam,
+                nomor: i + 1,
+                istirahat: jeda,
+                total: sesi.length,
+                belum: sesi.filter((x) => x.status === 'terlambat').length,
+                terisi: sesi.filter((x) => x.status === 'terisi' || x.status === 'tugas').length,
+                sesi,
+            };
+        });
 });
 
 function slotOtomatis() {
@@ -235,9 +243,13 @@ onBeforeUnmount(() => clearInterval(timer));
 
                 <div v-if="tampilan === 'jam'" class="space-y-4">
                     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                        <template v-for="sl in slotList" :key="sl.jam">
+                        <span v-if="sl.istirahat" class="flex shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-center text-amber-700">
+                            <MaterialIcon name="free_breakfast" class="text-base" />
+                            <span class="text-[11px] font-bold uppercase">Istirahat</span>
+                            <span class="text-xs font-semibold">{{ sl.istirahat }}</span>
+                        </span>
                         <button
-                            v-for="sl in slotList"
-                            :key="sl.jam"
                             type="button"
                             class="shrink-0 rounded-xl border px-3.5 py-2 text-left transition"
                             :class="slotAktif?.jam === sl.jam ? 'border-primary-900 bg-primary-900 text-white shadow-sm' : 'border-neutral-200 bg-white text-neutral-700 hover:border-primary-200 hover:bg-primary-50'"
@@ -250,6 +262,7 @@ onBeforeUnmount(() => clearInterval(timer));
                                 <span v-else class="rounded-full px-1.5 py-0.5 font-semibold" :class="slotAktif?.jam === sl.jam ? 'bg-white/20' : 'bg-green-100 text-green-700'">{{ sl.terisi }}/{{ sl.total }} tertangani</span>
                             </span>
                         </button>
+                        </template>
                     </div>
 
                     <div v-if="slotAktif" class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

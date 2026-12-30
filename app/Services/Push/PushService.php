@@ -59,6 +59,8 @@ class PushService
 
                     continue;
                 }
+                Log::warning('Web Push ditolak: '.$laporan->getReason());
+
                 // Langganan sudah kedaluwarsa/dicabut: hapus.
                 if ($laporan->isSubscriptionExpired()) {
                     PushSubscription::where('endpoint_hash', hash('sha256', $laporan->getEndpoint()))->delete();

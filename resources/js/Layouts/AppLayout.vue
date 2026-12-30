@@ -400,7 +400,7 @@ const initials = computed(() => {
                     <span class="flex h-7 w-12 items-center justify-center rounded-full transition-colors" :class="aktif(item) ? 'bg-primary-50' : ''">
                         <MaterialIcon :name="item.icon" :filled="aktif(item)" class="text-[22px]" />
                     </span>
-                    <span class="w-full truncate text-center" :class="aktif(item) ? 'font-bold' : ''">{{ item.label }}</span>
+                    <span class="line-clamp-2 min-h-[2.1em] w-full break-words text-center leading-[1.05rem]" :class="aktif(item) ? 'font-bold' : ''">{{ item.label }}</span>
                 </Link>
                 <button
                     v-if="menuLainnya"

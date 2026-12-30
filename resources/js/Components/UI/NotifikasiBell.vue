@@ -95,13 +95,13 @@ onBeforeUnmount(() => {
             <span v-if="total" class="absolute right-0.5 top-0.5 flex min-w-[1rem] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white">{{ total > 99 ? '99+' : total }}</span>
         </button>
 
-        <div v-if="buka" class="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-card-hover" role="dialog" aria-label="Notifikasi">
+        <div v-if="buka" class="fixed inset-x-3 top-16 z-40 overflow-hidden rounded-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[22rem] border border-neutral-200 bg-white shadow-card-hover" role="dialog" aria-label="Notifikasi">
             <div class="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-3">
                 <p class="text-sm font-bold text-neutral-800">Notifikasi</p>
                 <button v-if="total" type="button" class="text-xs font-semibold text-primary-700 hover:underline" @click="bacaSemua">Tandai semua dibaca</button>
             </div>
 
-            <div class="max-h-96 overflow-y-auto">
+            <div class="max-h-[60vh] overflow-y-auto sm:max-h-96">
                 <p v-if="memuat" class="px-4 py-6 text-center text-sm text-neutral-500">Memuat...</p>
                 <template v-else>
                     <div v-for="p in pengingat" :key="'p' + p.id" class="border-b border-neutral-100 bg-yellow-50 px-4 py-3 text-sm">
@@ -119,8 +119,8 @@ onBeforeUnmount(() => {
                         <span class="flex items-start gap-2">
                             <span v-if="!n.read" class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-600" />
                             <span class="min-w-0 flex-1">
-                                <span class="block font-semibold text-neutral-800">{{ n.title }}</span>
-                                <span class="block text-neutral-600">{{ n.body }}</span>
+                                <span class="block break-words font-semibold text-neutral-800">{{ n.title }}</span>
+                                <span class="block break-words text-neutral-600">{{ n.body }}</span>
                                 <span class="mt-0.5 block text-xs text-neutral-400">{{ waktu(n.created_at) }}</span>
                             </span>
                         </span>

@@ -7,6 +7,7 @@ const aktif = ref(false);
 const sibuk = ref(false);
 const pesan = ref('');
 const ditolak = ref(false);
+const siapServer = ref(true);
 let kunci = null;
 
 function csrf() {
@@ -40,7 +41,11 @@ onMounted(async () => {
     try {
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
         const info = await api('/push/kunci');
-        if (!info.siap) return;
+        if (!info.siap) {
+            siapServer.value = false;
+            tampil.value = true;
+            return;
+        }
         kunci = info.kunci;
         ditolak.value = Notification.permission === 'denied';
         const sub = await langgananSaatIni();
@@ -102,10 +107,11 @@ async function matikan() {
             <div class="min-w-0">
                 <p class="text-xs font-semibold text-neutral-700">Notifikasi di HP</p>
                 <p class="text-[11px] leading-snug text-neutral-500">
-                    {{ ditolak ? 'Diblokir di pengaturan browser/HP.' : aktif ? 'Aktif di perangkat ini.' : 'Terima pengingat walau aplikasi tertutup.' }}
+                    {{ !siapServer ? 'Belum diaktifkan di server. Hubungi admin SANTOSo.' : ditolak ? 'Diblokir di pengaturan browser/HP.' : aktif ? 'Aktif di perangkat ini.' : 'Terima pengingat walau aplikasi tertutup.' }}
                 </p>
             </div>
             <button
+                v-if="siapServer"
                 type="button"
                 :disabled="sibuk || ditolak"
                 class="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"

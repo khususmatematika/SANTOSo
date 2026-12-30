@@ -117,18 +117,57 @@ class ImportJadwalGridService
     /** @return array<string, array<int, array<int, mixed>>> nama sheet => baris */
     public static function bacaSemuaSheet(string $path): array
     {
-        $reader = new Reader();
+        // Baris kosong dipertahankan supaya nomor baris sama dengan nomor baris di Excel (dibutuhkan untuk sel gabungan).
+        // Bila pustaka tidak mendukung, kembali ke cara lama (tanpa sel gabungan) agar impor tidak gagal.
+        $simpanKosong = false;
+        $reader = null;
+
+        try {
+            if (class_exists(\OpenSpout\Reader\XLSX\Options::class)) {
+                $opsi = new \OpenSpout\Reader\XLSX\Options();
+                $opsi->SHOULD_PRESERVE_EMPTY_ROWS = true;
+                $reader = new Reader($opsi);
+                $simpanKosong = true;
+            }
+        } catch (\Throwable) {
+            $reader = null;
+            $simpanKosong = false;
+        }
+
+        $reader ??= new Reader();
         $reader->open($path);
         $hasil = [];
 
+        try {
+            $merge = $simpanKosong ? self::bacaMerge($path) : [];
+        } catch (\Throwable) {
+            $merge = [];
+        }
+
         foreach ($reader->getSheetIterator() as $sheet) {
             $baris = [];
+            $kosongBerturut = 0;
 
             foreach ($sheet->getRowIterator() as $row) {
-                $baris[] = array_map(
+                $isi = array_map(
                     fn ($c) => $c instanceof \DateTimeInterface ? $c->format('H:i') : $c,
                     $row->toArray()
                 );
+
+                // Berkas Excel sekolah sering punya ribuan baris kosong berformat di bawah: hentikan bila terlalu panjang.
+                $kosongBerturut = count(array_filter($isi, fn ($v) => $v !== null && $v !== '')) === 0 ? $kosongBerturut + 1 : 0;
+
+                if ($kosongBerturut > 100) {
+                    break;
+                }
+
+                $baris[] = $isi;
+            }
+
+            try {
+                $baris = self::terapkanMerge($baris, $merge[$sheet->getName()] ?? []);
+            } catch (\Throwable) {
+                // lanjut tanpa sel gabungan
             }
 
             $hasil[$sheet->getName()] = $baris;
@@ -137,6 +176,134 @@ class ImportJadwalGridService
         $reader->close();
 
         return $hasil;
+    }
+
+    /**
+     * Sel gabungan (merge) di Excel: pembaca hanya memberi nilai pada sel kiri-atas, sel lain kosong.
+     * Mapel pilihan 2-3 jam pelajaran biasanya digabung vertikal, sehingga harus diisi ke seluruh baris jam.
+     *
+     * @return array<string, array<int, array{0:int,1:int,2:int,3:int}>> nama sheet => [[baris1, kolom1, baris2, kolom2]] (indeks 0)
+     */
+    public static function bacaMerge(string $path): array
+    {
+        $hasil = [];
+        $zip = new \ZipArchive();
+
+        if ($zip->open($path) !== true) {
+            return $hasil;
+        }
+
+        try {
+            $baca = function (string $nama) use ($zip) {
+                $isi = $zip->getFromName($nama);
+
+                if ($isi === false) {
+                    return null;
+                }
+
+                $dom = new \DOMDocument();
+
+                return @$dom->loadXML($isi, LIBXML_NONET) ? $dom : null;
+            };
+
+            $wb = $baca('xl/workbook.xml');
+            $rel = $baca('xl/_rels/workbook.xml.rels');
+
+            if (! $wb || ! $rel) {
+                return $hasil;
+            }
+
+            $target = [];
+
+            foreach ($rel->getElementsByTagName('Relationship') as $r) {
+                $target[$r->getAttribute('Id')] = ltrim((string) $r->getAttribute('Target'), '/');
+            }
+
+            foreach ($wb->getElementsByTagName('sheet') as $sh) {
+                $rid = $sh->getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+                $file = $target[$rid] ?? null;
+
+                if (! $file) {
+                    continue;
+                }
+
+                $file = str_starts_with($file, 'xl/') ? $file : 'xl/'.$file;
+                $xml = $baca($file);
+
+                if (! $xml) {
+                    continue;
+                }
+
+                foreach ($xml->getElementsByTagName('mergeCell') as $mc) {
+                    if (! preg_match('/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/', (string) $mc->getAttribute('ref'), $m)) {
+                        continue;
+                    }
+
+                    $hasil[$sh->getAttribute('name')][] = [(int) $m[2] - 1, self::indeksKolom($m[1]), (int) $m[4] - 1, self::indeksKolom($m[3])];
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+
+        return $hasil;
+    }
+
+    private static function indeksKolom(string $huruf): int
+    {
+        $n = 0;
+
+        foreach (str_split($huruf) as $c) {
+            $n = $n * 26 + (ord($c) - 64);
+        }
+
+        return $n - 1;
+    }
+
+    /**
+     * Isi sel gabungan vertikal di area jadwal (kolom kelas, baris yang punya jam "07.00-07.45")
+     * dengan nilai sel kiri-atasnya, sehingga mapel 2-3 jam terbaca di tiap jam pelajarannya.
+     *
+     * @param array<int, array<int, mixed>> $baris
+     * @param array<int, array{0:int,1:int,2:int,3:int}> $merges
+     * @return array<int, array<int, mixed>>
+     */
+    public static function terapkanMerge(array $baris, array $merges): array
+    {
+        foreach ($merges as [$r1, $c1, $r2, $c2]) {
+            if ($r2 <= $r1 || ! isset($baris[$r1])) {
+                continue;
+            }
+
+            for ($c = max($c1, 4); $c <= $c2; $c++) {
+                $nilai = $baris[$r1][$c] ?? null;
+
+                if ($nilai === null || $nilai === '') {
+                    continue;
+                }
+
+                for ($r = $r1 + 1; $r <= $r2; $r++) {
+                    $waktu = trim((string) ($baris[$r][2] ?? ''));
+
+                    if (! isset($baris[$r]) || ! preg_match('/^\d{1,2}[.:]\d{2}\s*-\s*\d{1,2}[.:]\d{2}$/', $waktu)) {
+                        continue; // baris istirahat/upacara tidak diisi
+                    }
+
+                    $kosong = ($baris[$r][$c] ?? null) === null || ($baris[$r][$c] ?? '') === '';
+
+                    if ($kosong) {
+                        for ($k = 0; $k < $c; $k++) {
+                            $baris[$r][$k] ??= null;
+                        }
+
+                        $baris[$r][$c] = $nilai;
+                        ksort($baris[$r]);
+                    }
+                }
+            }
+        }
+
+        return $baris;
     }
 
     /**

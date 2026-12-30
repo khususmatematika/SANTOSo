@@ -55,6 +55,7 @@ const kelompok = [
             { label: 'Kelas Pilihan', route: 'admin.kelas-pilihan.index', icon: 'domain' },
             { label: 'Pembelajaran', route: 'admin.pembelajaran.index', icon: 'assignment' },
             { label: 'Jadwal', route: 'admin.jadwal.index', icon: 'schedule' },
+            { label: 'Perubahan Jadwal', route: 'admin.perubahan-jadwal.index', icon: 'edit_calendar' },
             { label: 'Mapping Rapor', route: 'admin.mapping-pembelajaran.index', icon: 'grid_view' },
         ],
     },

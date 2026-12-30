@@ -199,6 +199,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('audit-trail', [AuditTrailController::class, 'index'])->name('audit-trail.index');
 
     // ---- Kurikulum: Jadwal, Monitoring Jurnal, Akun Siswa & Orang Tua ----
+    Route::get('perubahan-jadwal', [\App\Http\Controllers\Admin\PerubahanJadwalController::class, 'index'])->name('perubahan-jadwal.index');
+    Route::post('perubahan-jadwal/{permintaan}/setujui', [\App\Http\Controllers\Admin\PerubahanJadwalController::class, 'setujui'])->name('perubahan-jadwal.setujui');
+    Route::post('perubahan-jadwal/{permintaan}/tolak', [\App\Http\Controllers\Admin\PerubahanJadwalController::class, 'tolak'])->name('perubahan-jadwal.tolak');
     Route::get('jadwal', [JadwalController::class, 'index'])->name('jadwal.index');
     Route::post('jadwal', [JadwalController::class, 'store'])->name('jadwal.store');
     Route::put('jadwal/{jadwal}', [JadwalController::class, 'update'])->name('jadwal.update');
@@ -267,6 +270,8 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
     Route::get('status-penilaian', [GuruStatusPenilaianController::class, 'index'])->name('status-penilaian.index');
 
     Route::get('jurnal', [GuruJurnalController::class, 'index'])->name('jurnal.index');
+    Route::post('jadwal/{jadwal}/perubahan', [\App\Http\Controllers\Guru\PerubahanJadwalController::class, 'store'])->name('jadwal.perubahan.store');
+    Route::delete('jadwal-perubahan/{permintaan}', [\App\Http\Controllers\Guru\PerubahanJadwalController::class, 'batal'])->name('jadwal.perubahan.batal');
     Route::get('tugas-pengganti', [\App\Http\Controllers\Guru\TugasPenggantiController::class, 'index'])->name('tugas.index');
     Route::post('tugas-pengganti', [\App\Http\Controllers\Guru\TugasPenggantiController::class, 'store'])->name('tugas.store');
     Route::delete('tugas-pengganti/{tugas}', [\App\Http\Controllers\Guru\TugasPenggantiController::class, 'destroy'])->name('tugas.destroy');

@@ -70,7 +70,40 @@ class DashboardController extends Controller
         $rekapBulan = $this->jurnalService->rekap($guru, $tahunAjaranAktif, today()->format('Y-m'));
         $belumTerisi = $this->jurnalService->belumTerisi($jadwalGuru, $tahunAjaranAktif);
 
+        $hariNama = config('santoso.hari');
+        $menunggu = \App\Models\PermintaanPerubahanJadwal::where('guru_id', $guru?->id)->where('status', 'menunggu')->pluck('id', 'jadwal_pelajaran_id');
+
+        $jadwalMingguan = $jadwalGuru->map(fn ($j) => [
+            'id' => $j->id,
+            'hari' => $j->hari,
+            'hari_nama' => $hariNama[$j->hari] ?? '?',
+            'jam_mulai' => substr($j->jam_mulai, 0, 5),
+            'jam_selesai' => substr($j->jam_selesai, 0, 5),
+            'ruang' => $j->ruang,
+            'kelas' => $j->pembelajaran?->kelas?->nama_kelas ?? '-',
+            'mata_pelajaran' => $j->pembelajaran?->mataPelajaran?->nama ?? '-',
+            'menunggu' => $menunggu->has($j->id),
+        ])->values();
+
+        $permintaanJadwal = \App\Models\PermintaanPerubahanJadwal::with('jadwal.pembelajaran.mataPelajaran', 'jadwal.pembelajaran.kelas')
+            ->where('guru_id', $guru?->id)
+            ->latest()
+            ->limit(6)
+            ->get()
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'mapel' => ($p->jadwal?->pembelajaran?->mataPelajaran?->nama ?? '-').' '.($p->jadwal?->pembelajaran?->kelas?->nama_kelas ?? ''),
+                'lama' => ($hariNama[$p->hari_lama] ?? '?').' '.substr($p->jam_mulai_lama, 0, 5).'-'.substr($p->jam_selesai_lama, 0, 5),
+                'baru' => ($hariNama[$p->hari_baru] ?? '?').' '.substr($p->jam_mulai_baru, 0, 5).'-'.substr($p->jam_selesai_baru, 0, 5),
+                'alasan' => $p->alasan,
+                'status' => $p->status,
+                'catatan_admin' => $p->catatan_admin,
+            ]);
+
         return Inertia::render('Guru/Dashboard', [
+            'jadwalMingguan' => $jadwalMingguan,
+            'permintaanJadwal' => $permintaanJadwal,
+            'hariList' => $hariNama,
             'labelHariIni' => today()->locale('id')->translatedFormat('l, d F Y'),
             'jadwalHariIni' => $jadwalHariIni,
             'rekapJurnal' => [
