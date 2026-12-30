@@ -115,8 +115,225 @@ class ImportJadwalGridService
     }
 
     /** @return array<string, array<int, array<int, mixed>>> nama sheet => baris */
+    public static int $jumlahMerge = 0;
+
+    /** @var array<int, int> kode guru berkas => id guru (dipakai membuat/memperbaiki kelas pilihan) */
+    private array $petaGuruKini = [];
+
+    /**
+     * Pembaca XLSX ringan (ZipArchive + XMLReader) yang mempertahankan nomor baris asli Excel
+     * dan langsung menerapkan sel gabungan. Tidak bergantung pada versi pustaka OpenSpout.
+     *
+     * @return array<string, array<int, array<int, mixed>>> nama sheet => baris
+     */
+    public static function bacaXlsxSendiri(string $path): array
+    {
+        $zip = new \ZipArchive();
+
+        if ($zip->open($path) !== true) {
+            throw new \RuntimeException('Berkas XLSX tidak dapat dibuka.');
+        }
+
+        try {
+            $muat = function (string $nama) use ($zip): ?\DOMDocument {
+                $isi = $zip->getFromName($nama);
+
+                if ($isi === false) {
+                    return null;
+                }
+
+                $dom = new \DOMDocument();
+
+                return @$dom->loadXML($isi, LIBXML_NONET | LIBXML_COMPACT | LIBXML_PARSEHUGE) ? $dom : null;
+            };
+
+            $teksBersama = [];
+
+            if ($ss = $muat('xl/sharedStrings.xml')) {
+                foreach ($ss->getElementsByTagName('si') as $si) {
+                    $t = '';
+
+                    foreach ($si->getElementsByTagName('t') as $node) {
+                        if ($node->parentNode && $node->parentNode->nodeName === 'rPh') {
+                            continue; // teks fonetik (furigana) dilewati
+                        }
+
+                        $t .= $node->textContent;
+                    }
+
+                    $teksBersama[] = $t;
+                }
+            }
+
+            $wb = $muat('xl/workbook.xml');
+            $rel = $muat('xl/_rels/workbook.xml.rels');
+
+            if (! $wb || ! $rel) {
+                throw new \RuntimeException('Struktur XLSX tidak dikenali.');
+            }
+
+            $target = [];
+
+            foreach ($rel->getElementsByTagName('Relationship') as $r) {
+                $target[$r->getAttribute('Id')] = ltrim((string) $r->getAttribute('Target'), '/');
+            }
+
+            $merge = self::bacaMerge($path);
+            $hasil = [];
+            self::$jumlahMerge = 0;
+
+            foreach ($wb->getElementsByTagName('sheet') as $sh) {
+                $rid = $sh->getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+                $file = $target[$rid] ?? null;
+                $nama = (string) $sh->getAttribute('name');
+
+                if (! $file) {
+                    continue;
+                }
+
+                $file = str_starts_with($file, 'xl/') ? $file : 'xl/'.$file;
+                $isi = $zip->getFromName($file);
+
+                if ($isi === false) {
+                    continue;
+                }
+
+                $baris = self::uraikanSheet($isi, $teksBersama);
+                $daftarMerge = $merge[$nama] ?? [];
+                self::$jumlahMerge += count($daftarMerge);
+                $hasil[$nama] = self::terapkanMerge($baris, $daftarMerge);
+            }
+
+            return $hasil;
+        } finally {
+            $zip->close();
+        }
+    }
+
+    /** @param array<int, string> $teksBersama */
+    private static function uraikanSheet(string $xml, array $teksBersama): array
+    {
+        $x = new \XMLReader();
+        $x->XML($xml, null, LIBXML_NONET | LIBXML_PARSEHUGE);
+
+        $baris = [];
+        $terakhir = 0; // nomor baris (1-based) terakhir yang sudah ditulis
+
+        while ($x->read()) {
+            if ($x->nodeType !== \XMLReader::ELEMENT || $x->name !== 'row') {
+                continue;
+            }
+
+            $nomor = (int) ($x->getAttribute('r') ?: $terakhir + 1);
+            $sel = [];
+            $maks = -1;
+            $dalam = $x->readOuterXml();
+
+            if ($dalam !== '') {
+                $dom = new \DOMDocument();
+
+                if (@$dom->loadXML($dalam, LIBXML_NONET | LIBXML_PARSEHUGE)) {
+                    $urut = 0;
+
+                    foreach ($dom->documentElement->childNodes as $c) {
+                        if (! $c instanceof \DOMElement || $c->nodeName !== 'c') {
+                            continue;
+                        }
+
+                        $ref = $c->getAttribute('r');
+                        $kol = preg_match('/^([A-Z]+)\d+$/', $ref, $m) ? self::indeksKolom($m[1]) : $urut;
+                        $urut = $kol + 1;
+                        $tipe = $c->getAttribute('t');
+                        $v = null;
+
+                        foreach ($c->childNodes as $anak) {
+                            if (! $anak instanceof \DOMElement) {
+                                continue;
+                            }
+
+                            if ($anak->nodeName === 'v') {
+                                $v = $anak->textContent;
+                            } elseif ($anak->nodeName === 'is') {
+                                $v = '';
+
+                                foreach ($anak->getElementsByTagName('t') as $t) {
+                                    $v .= $t->textContent;
+                                }
+
+                                $tipe = 'inlineStr';
+                            }
+                        }
+
+                        if ($v === null || $v === '') {
+                            continue;
+                        }
+
+                        $nilai = match ($tipe) {
+                            's' => $teksBersama[(int) $v] ?? '',
+                            'str', 'inlineStr' => (string) $v,
+                            'b' => $v === '1',
+                            'e' => null,
+                            default => is_numeric($v) ? (str_contains($v, '.') || stripos($v, 'e') !== false ? self::angkaPecahan((float) $v) : (int) $v) : (string) $v,
+                        };
+
+                        $sel[$kol] = $nilai;
+                        $maks = max($maks, $kol);
+                    }
+                }
+            }
+
+            $baris[$nomor - 1] = [];
+
+            for ($k = 0; $k <= $maks; $k++) {
+                $baris[$nomor - 1][$k] = $sel[$k] ?? null;
+            }
+
+            $terakhir = $nomor;
+        }
+
+        $x->close();
+
+        if ($baris === []) {
+            return [];
+        }
+
+        // Isi baris kosong di antara baris yang ada (nomor baris = indeks + 1), batasi agar memori aman.
+        $maksBaris = min(max(array_keys($baris)), 5000);
+        $hasil = [];
+
+        for ($i = 0; $i <= $maksBaris; $i++) {
+            $hasil[$i] = $baris[$i] ?? [];
+        }
+
+        return $hasil;
+    }
+
+    /** Pecahan 0..1 (format jam di Excel) menjadi "HH:MM"; selain itu tetap angka. */
+    private static function angkaPecahan(float $f): float|int|string
+    {
+        if ($f > 0 && $f < 1) {
+            $menit = (int) round($f * 1440);
+
+            return sprintf('%02d:%02d', intdiv($menit, 60) % 24, $menit % 60);
+        }
+
+        return $f == (int) $f ? (int) $f : $f;
+    }
+
     public static function bacaSemuaSheet(string $path): array
     {
+        self::$jumlahMerge = 0;
+
+        try {
+            $sendiri = self::bacaXlsxSendiri($path);
+
+            if ($sendiri !== []) {
+                return $sendiri;
+            }
+        } catch (\Throwable) {
+            // jatuh ke pembaca OpenSpout di bawah
+        }
+
         // Baris kosong dipertahankan supaya nomor baris sama dengan nomor baris di Excel (dibutuhkan untuk sel gabungan).
         // Bila pustaka tidak mendukung, kembali ke cara lama (tanpa sel gabungan) agar impor tidak gagal.
         $simpanKosong = false;
@@ -140,6 +357,7 @@ class ImportJadwalGridService
 
         try {
             $merge = $simpanKosong ? self::bacaMerge($path) : [];
+            self::$jumlahMerge = array_sum(array_map('count', $merge));
         } catch (\Throwable) {
             $merge = [];
         }
@@ -271,35 +489,36 @@ class ImportJadwalGridService
     public static function terapkanMerge(array $baris, array $merges): array
     {
         foreach ($merges as [$r1, $c1, $r2, $c2]) {
-            if ($r2 <= $r1 || ! isset($baris[$r1])) {
+            if (($r2 <= $r1 && $c2 <= $c1) || $c2 < 4 || ! isset($baris[$r1])) {
                 continue;
             }
 
-            for ($c = max($c1, 4); $c <= $c2; $c++) {
-                $nilai = $baris[$r1][$c] ?? null;
+            $kolAwal = max($c1, 4);
+            // Nilai sel gabungan = nilai sel kiri-atas. Sel lain di dalam gabungan sering menyimpan nilai tersembunyi
+            // (mis. kode guru di bawah nama kelas pilihan) yang TIDAK tampil di Excel dan harus diabaikan.
+            $nilai = $c1 >= 4 ? ($baris[$r1][$c1] ?? null) : ($baris[$r1][4] ?? null);
+            $nilai = $nilai === '' ? null : $nilai;
 
-                if ($nilai === null || $nilai === '') {
-                    continue;
+            for ($r = $r1; $r <= $r2; $r++) {
+                $waktu = trim((string) ($baris[$r][2] ?? ''));
+
+                if (! isset($baris[$r]) || ! preg_match('/^\d{1,2}[.:]\d{2}\s*-\s*\d{1,2}[.:]\d{2}$/', $waktu)) {
+                    continue; // hanya baris jam pelajaran (istirahat/upacara tidak disentuh)
                 }
 
-                for ($r = $r1 + 1; $r <= $r2; $r++) {
-                    $waktu = trim((string) ($baris[$r][2] ?? ''));
-
-                    if (! isset($baris[$r]) || ! preg_match('/^\d{1,2}[.:]\d{2}\s*-\s*\d{1,2}[.:]\d{2}$/', $waktu)) {
-                        continue; // baris istirahat/upacara tidak diisi
+                for ($c = $kolAwal; $c <= $c2; $c++) {
+                    if ($r === $r1 && $c === $c1) {
+                        continue;
                     }
 
-                    $kosong = ($baris[$r][$c] ?? null) === null || ($baris[$r][$c] ?? '') === '';
-
-                    if ($kosong) {
-                        for ($k = 0; $k < $c; $k++) {
-                            $baris[$r][$k] ??= null;
-                        }
-
-                        $baris[$r][$c] = $nilai;
-                        ksort($baris[$r]);
+                    for ($k = 0; $k < $c; $k++) {
+                        $baris[$r][$k] ??= null;
                     }
+
+                    $baris[$r][$c] = $nilai;
                 }
+
+                ksort($baris[$r]);
             }
         }
 
@@ -329,6 +548,8 @@ class ImportJadwalGridService
         $petaMapel = null; // dimuat saat dibutuhkan
         $infoKode = 0;
         $petaGuru = $this->petakanGuru($kodeGuru, $infoKode);
+        $this->petaGuruKini = $petaGuru;
+        $guruDikoreksi = [];
 
         $reguler = KelasReguler::where('tahun_ajaran_id', $ta->id)->get();
         $pilihan = KelasPilihan::where('tahun_ajaran_id', $ta->id)->get();
@@ -445,6 +666,22 @@ class ImportJadwalGridService
                         continue;
                     }
 
+                    // Berkas adalah acuan: guru pengajar kelas pilihan dikoreksi bila di database berbeda (mis. sisa impor lama).
+                    [$sing, $nomorP] = $this->pecahKodePilihan((string) $isi);
+                    $kodeGuruBerkas = $guruPilihan[$tingkat.'|'.$sing.'|'.$nomorP] ?? null;
+                    $guruBerkas = $kodeGuruBerkas ? ($petaGuru[(int) $kodeGuruBerkas] ?? null) : null;
+
+                    if ($guruBerkas && (int) $kelas->guru_pengajar_id !== (int) $guruBerkas) {
+                        $kelas->update(['guru_pengajar_id' => $guruBerkas]);
+                        Pembelajaran::where('kelas_type', 'pilihan')->where('kelas_id', $kelas->id)->update(['guru_id' => $guruBerkas]);
+
+                        foreach ($pembelajaran->where('kelas_type', 'pilihan')->where('kelas_id', $kelas->id) as $pm) {
+                            $pm->guru_id = $guruBerkas;
+                        }
+
+                        $guruDikoreksi[$kelas->nama_kelas] = true;
+                    }
+
                     $cocok = $pembelajaran->where('kelas_type', 'pilihan')->where('kelas_id', $kelas->id);
 
                     if ($cocok->isEmpty()) {
@@ -471,6 +708,7 @@ class ImportJadwalGridService
 
         // 2. Gabungkan jam berurutan (baris berdekatan tanpa istirahat) lalu simpan
         $sukses = 0;
+        $dipakaiId = [];
         $pembelajaranById = $pembelajaran->keyBy('id');
 
         foreach ($slot as $pid => $perHari) {
@@ -493,9 +731,39 @@ class ImportJadwalGridService
                     $p = $pembelajaranById[$pid];
 
                     $sudah = JadwalPelajaran::where('pembelajaran_id', $pid)->where('hari', $h)
-                        ->where('jam_mulai', $b['mulai'].':00')->where('jam_selesai', $b['selesai'].':00')->exists();
+                        ->where('jam_mulai', $b['mulai'].':00')->where('jam_selesai', $b['selesai'].':00')->first();
 
                     if ($sudah) {
+                        $dipakaiId[] = $sudah->id;
+                        continue;
+                    }
+
+                    // Jadwal lama mapel ini yang beririsan (mis. 1 jam, dipertahankan karena sudah punya jurnal)
+                    // disesuaikan menjadi blok baru (2-3 jam) agar jurnalnya tidak hilang.
+                    $lama = JadwalPelajaran::where('pembelajaran_id', $pid)->where('hari', $h)
+                        ->where('jam_mulai', '<', $b['selesai'].':00')->where('jam_selesai', '>', $b['mulai'].':00')
+                        ->orderBy('jam_mulai')->get();
+
+                    if ($lama->isNotEmpty()) {
+                        $utama = $lama->first();
+
+                        foreach ($lama->skip(1) as $sisa) {
+                            if (! \App\Models\JurnalMengajar::where('jadwal_pelajaran_id', $sisa->id)->exists()) {
+                                $sisa->delete();
+                            }
+                        }
+
+                        $bentrokLain = $this->jadwalService->cekBentrok($p, $h, $b['mulai'], $b['selesai'], $utama->id);
+
+                        if ($bentrokLain) {
+                            $catat($bentrokLain.' ('.(config('santoso.hari')[$h] ?? 'hari '.$h).')');
+                            continue;
+                        }
+
+                        $utama->update(['jam_mulai' => $b['mulai'].':00', 'jam_selesai' => $b['selesai'].':00']);
+                        $dipakaiId[] = $utama->id;
+
+                        $sukses++;
                         continue;
                     }
 
@@ -506,7 +774,7 @@ class ImportJadwalGridService
                         continue;
                     }
 
-                    JadwalPelajaran::create([
+                    $baruJadwal = JadwalPelajaran::create([
                         'tahun_ajaran_id' => $ta->id,
                         'semester' => $ta->semester_aktif,
                         'pembelajaran_id' => $pid,
@@ -516,10 +784,16 @@ class ImportJadwalGridService
                         'ruang' => null,
                     ]);
 
+                    $dipakaiId[] = $baruJadwal->id;
                     $sukses++;
                 }
             }
         }
+
+        // Jadwal lama yang tidak ada di berkas ini (mis. dipertahankan karena sudah punya jurnal) dilaporkan agar bisa dibereskan.
+        $basi = JadwalPelajaran::with(['pembelajaran.mataPelajaran', 'pembelajaran.guru.user', 'pembelajaran.kelas'])
+            ->where('tahun_ajaran_id', $ta->id)->where('semester', $ta->semester_aktif)
+            ->whereNotIn('id', array_unique($dipakaiId))->get();
 
         $pesan = [];
 
@@ -547,6 +821,17 @@ class ImportJadwalGridService
 
         if ($baru['pilihan_mapel']) {
             $info[] = 'Mapel pilihan: '.implode(', ', array_unique($baru['pilihan_mapel'])).'.';
+        }
+
+        $info[] = self::$jumlahMerge > 0 ? 'Sel gabungan di Excel terbaca: '.self::$jumlahMerge.' (jam pelajaran 2-3 jam mengikuti penggabungan).' : 'Tidak ada sel gabungan yang terbaca dari berkas (mapel 2-3 jam hanya terbaca bila selnya digabung di Excel).';
+
+        if ($guruDikoreksi) {
+            $info[] = count($guruDikoreksi).' kelas mapel pilihan dikoreksi gurunya mengikuti berkas: '.implode(', ', array_keys($guruDikoreksi)).'.';
+        }
+
+        if ($basi->isNotEmpty()) {
+            $contoh = $basi->take(8)->map(fn ($j) => ($j->pembelajaran?->guru?->user?->nama ?? '?').' - '.($j->pembelajaran?->kelas?->nama_kelas ?? '?').' '.(config('santoso.hari')[$j->hari] ?? '').' '.substr($j->jam_mulai, 0, 5).'-'.substr($j->jam_selesai, 0, 5))->implode('; ');
+            $info[] = "{$basi->count()} jadwal lama TIDAK ada di berkas ini dan tidak diubah (kemungkinan sisa impor sebelumnya yang sudah punya jurnal). Contoh: {$contoh}. Periksa di menu Jadwal.";
         }
 
         if ($infoKode > 0) {
@@ -876,7 +1161,7 @@ class ImportJadwalGridService
     {
         [$singkat, $no] = $this->pecahKodePilihan($kode);
         $kodeGuru = $guruPilihan[$tingkat.'|'.$singkat.'|'.$no] ?? null;
-        $guruId = $kodeGuru ? Guru::where('kode', $kodeGuru)->value('id') : null;
+        $guruId = $kodeGuru ? ($this->petaGuruKini[(int) $kodeGuru] ?? Guru::where('kode', $kodeGuru)->value('id')) : null;
 
         if (! $guruId) {
             return null;

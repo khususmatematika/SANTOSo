@@ -76,6 +76,8 @@ class PortalController extends Controller
             'jumlahMapelBernilai' => $nilai->count(),
             'panggilan' => $panggilan,
             'tugasBaru' => $this->daftarTugas($siswa, $ta, today())->take(5)->values(),
+            'jadwal' => $this->jadwalSiswa($siswa, $ta),
+            'hariList' => config('santoso.hari'),
         ]);
     }
 
@@ -314,6 +316,42 @@ class PortalController extends Controller
     }
 
     /** Tugas pengganti untuk kelas siswa (reguler dan pilihan) sejak tanggal tertentu. */
+    /** Jadwal pelajaran mingguan siswa: kelas reguler + kelas pilihan yang diikuti, semester aktif. */
+    private function jadwalSiswa(Siswa $siswa, TahunAjaran $ta): \Illuminate\Support\Collection
+    {
+        $kelas = AnggotaKelas::where('siswa_id', $siswa->id)->where('tahun_ajaran_id', $ta->id)->get(['kelas_type', 'kelas_id']);
+
+        if ($kelas->isEmpty()) {
+            return collect();
+        }
+
+        return \App\Models\JadwalPelajaran::with(['pembelajaran.mataPelajaran', 'pembelajaran.guru.user', 'pembelajaran.kelas'])
+            ->where('tahun_ajaran_id', $ta->id)
+            ->where('semester', $ta->semester_aktif)
+            ->whereHas('pembelajaran', function ($q) use ($kelas) {
+                $q->where(function ($w) use ($kelas) {
+                    foreach ($kelas as $k) {
+                        $w->orWhere(fn ($x) => $x->where('kelas_type', $k->kelas_type)->where('kelas_id', $k->kelas_id));
+                    }
+                });
+            })
+            ->orderBy('hari')
+            ->orderBy('jam_mulai')
+            ->get()
+            ->map(fn ($j) => [
+                'id' => $j->id,
+                'hari' => (int) $j->hari,
+                'jam_mulai' => substr($j->jam_mulai, 0, 5),
+                'jam_selesai' => substr($j->jam_selesai, 0, 5),
+                'ruang' => $j->ruang,
+                'mata_pelajaran' => $j->pembelajaran?->mataPelajaran?->nama ?? '-',
+                'guru' => $j->pembelajaran?->guru?->user?->nama ?? '-',
+                'pilihan' => $j->pembelajaran?->kelas_type === 'pilihan',
+                'kelas' => $j->pembelajaran?->kelas?->nama_kelas,
+            ])
+            ->values();
+    }
+
     private function daftarTugas(Siswa $siswa, TahunAjaran $ta, \Carbon\Carbon $sejak): \Illuminate\Support\Collection
     {
         $kelas = AnggotaKelas::where('siswa_id', $siswa->id)->where('tahun_ajaran_id', $ta->id)->get(['kelas_type', 'kelas_id']);
@@ -539,6 +577,8 @@ class PortalController extends Controller
             'rataNilai' => null,
             'jumlahMapelBernilai' => 0,
             'panggilan' => [],
+            'jadwal' => [],
+            'hariList' => config('santoso.hari'),
         ];
     }
 }

@@ -12,6 +12,7 @@ const props = defineProps({
     hariLibur: Boolean,
     ringkasan: Object,
     guru: Array,
+    jamPelajaran: { type: Array, default: () => [] },
 });
 
 const tgl = ref(props.tanggal);
@@ -83,30 +84,42 @@ const sesiSemua = computed(() =>
     props.guru.flatMap((g) => g.sesi.map((s) => ({ ...s, guru_id: g.guru_id, guru_status: g.status, bisa_diingatkan: g.bisa_diingatkan })))
 );
 
-// Jam pelajaran mengikuti jadwal yang ada. Celah antar jam (mis. 09:30-10:00) ditandai sebagai istirahat.
+// Jam pelajaran mengikuti bel sekolah hari itu (config/santoso.php). Celah antar jam = istirahat.
+// Sesi yang berlangsung lebih dari satu jam tampil di setiap jam ke- yang dilewatinya.
+const hm = (j) => [j.slice(0, 5), j.slice(8, 13)];
 const slotList = computed(() => {
-    const peta = new Map();
-    sesiSemua.value.forEach((s) => {
-        if (!peta.has(s.jam)) peta.set(s.jam, []);
-        peta.get(s.jam).push(s);
-    });
+    const semua = sesiSemua.value;
+    const dipakai = new Set();
     let akhirSebelumnya = null;
-    return [...peta.entries()]
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([jam, sesi], i) => {
-            const mulai = jam.slice(0, 5);
-            const jeda = akhirSebelumnya && mulai > akhirSebelumnya ? `${akhirSebelumnya} - ${mulai}` : null;
-            akhirSebelumnya = jam.slice(8, 13);
-            return {
-                jam,
-                nomor: i + 1,
-                istirahat: jeda,
-                total: sesi.length,
-                belum: sesi.filter((x) => x.status === 'terlambat').length,
-                terisi: sesi.filter((x) => x.status === 'terisi' || x.status === 'tugas').length,
-                sesi,
-            };
+    const hasil = props.jamPelajaran.map((jp) => {
+        const sesi = semua.filter((s) => {
+            const [m, e] = hm(s.jam);
+            const kena = m < jp.selesai && e > jp.mulai;
+            if (kena) dipakai.add(s);
+            return kena;
         });
+        const jeda = akhirSebelumnya && jp.mulai > akhirSebelumnya ? `${akhirSebelumnya} - ${jp.mulai}` : null;
+        akhirSebelumnya = jp.selesai;
+        return {
+            jam: `${jp.mulai} - ${jp.selesai}`,
+            nomor: jp.nomor,
+            istirahat: jeda,
+            total: sesi.length,
+            belum: sesi.filter((x) => x.status === 'terlambat').length,
+            terisi: sesi.filter((x) => x.status === 'terisi' || x.status === 'tugas').length,
+            sesi,
+        };
+    });
+
+    // Sesi di luar jam bel (jadwal tidak biasa) tetap tampil sendiri agar tidak hilang.
+    const sisa = semua.filter((s) => !dipakai.has(s));
+    const peta = new Map();
+    sisa.forEach((s) => peta.set(s.jam, [...(peta.get(s.jam) ?? []), s]));
+    [...peta.entries()].forEach(([jam, sesi]) =>
+        hasil.push({ jam, nomor: null, istirahat: null, total: sesi.length, belum: sesi.filter((x) => x.status === 'terlambat').length, terisi: sesi.filter((x) => x.status === 'terisi' || x.status === 'tugas').length, sesi })
+    );
+
+    return hasil;
 });
 
 function slotOtomatis() {
@@ -255,11 +268,11 @@ onBeforeUnmount(() => clearInterval(timer));
                             :class="slotAktif?.jam === sl.jam ? 'border-primary-900 bg-primary-900 text-white shadow-sm' : 'border-neutral-200 bg-white text-neutral-700 hover:border-primary-200 hover:bg-primary-50'"
                             @click="slotDipilih = sl.jam"
                         >
-                            <span class="block text-[11px] font-semibold uppercase tracking-wide opacity-70">Jam ke-{{ sl.nomor }}</span>
+                            <span class="block text-[11px] font-semibold uppercase tracking-wide opacity-70">{{ sl.nomor ? 'Jam ke-' + sl.nomor : (sl.jam.startsWith('06:30 - 08:00') ? 'Kegiatan pagi' : 'Lainnya') }}</span>
                             <span class="block text-sm font-bold">{{ sl.jam }}</span>
                             <span class="mt-0.5 flex items-center gap-1.5 text-[11px]">
                                 <span v-if="sl.belum" class="rounded-full px-1.5 py-0.5 font-bold" :class="slotAktif?.jam === sl.jam ? 'bg-red-500 text-white' : 'bg-red-100 text-red-700'">{{ sl.belum }} belum isi</span>
-                                <span v-else class="rounded-full px-1.5 py-0.5 font-semibold" :class="slotAktif?.jam === sl.jam ? 'bg-white/20' : 'bg-green-100 text-green-700'">{{ sl.terisi }}/{{ sl.total }} tertangani</span>
+                                <span v-else class="rounded-full px-1.5 py-0.5 font-semibold" :class="slotAktif?.jam === sl.jam ? 'bg-white/20' : sl.total ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-400'">{{ sl.total ? `${sl.terisi}/${sl.total} tertangani` : 'Tidak ada sesi' }}</span>
                             </span>
                         </button>
                         </template>

@@ -1,4 +1,5 @@
 <script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AnakSwitcher from '@/Components/Portal/AnakSwitcher.vue';
@@ -13,7 +14,20 @@ const props = defineProps({
     jumlahMapelBernilai: Number,
     panggilan: Array,
     tugasBaru: { type: Array, default: () => [] },
+    jadwal: { type: Array, default: () => [] },
+    hariList: { type: Object, default: () => ({}) },
 });
+
+const sekarang = ref(new Date());
+let pewaktu;
+onMounted(() => (pewaktu = setInterval(() => (sekarang.value = new Date()), 30000)));
+onBeforeUnmount(() => clearInterval(pewaktu));
+const hariIni = new Date().getDay();
+const hhmm = computed(() => `${String(sekarang.value.getHours()).padStart(2, '0')}:${String(sekarang.value.getMinutes()).padStart(2, '0')}`);
+const jadwalHariIni = computed(() => props.jadwal.filter((j) => j.hari === sekarang.value.getDay()));
+const sedang = computed(() => jadwalHariIni.value.find((j) => j.jam_mulai <= hhmm.value && hhmm.value < j.jam_selesai) ?? null);
+const berikutnya = computed(() => jadwalHariIni.value.find((j) => j.jam_mulai > hhmm.value) ?? null);
+const jadwalHari = (h) => props.jadwal.filter((j) => j.hari === h);
 
 const q = (name) => route(name, props.siswa ? { siswa_id: props.siswa.id } : {});
 </script>
@@ -65,6 +79,19 @@ const q = (name) => route(name, props.siswa ? { siswa_id: props.siswa.id } : {})
                     </ul>
                 </div>
 
+                <div class="card overflow-hidden border-l-4 p-5" :class="sedang ? 'border-l-green-500' : 'border-l-neutral-300'">
+                    <p class="flex items-center gap-2 text-xs font-bold uppercase tracking-wide" :class="sedang ? 'text-green-700' : 'text-neutral-500'">
+                        <MaterialIcon :name="sedang ? 'play_circle' : 'schedule'" filled class="text-base" />
+                        {{ sedang ? 'Pelajaran sedang berlangsung' : 'Pelajaran saat ini' }}
+                    </p>
+                    <template v-if="sedang">
+                        <p class="mt-2 break-words text-xl font-bold leading-tight text-neutral-900">{{ sedang.mata_pelajaran }}<span v-if="sedang.pilihan" class="ml-2 rounded-full bg-violet-100 px-2 py-0.5 align-middle text-[11px] font-semibold text-violet-700">Pilihan</span></p>
+                        <p class="text-sm text-neutral-600">{{ sedang.guru }} &middot; {{ sedang.jam_mulai }} - {{ sedang.jam_selesai }}<span v-if="sedang.ruang"> &middot; {{ sedang.ruang }}</span></p>
+                    </template>
+                    <p v-else class="mt-2 text-sm text-neutral-600">Tidak ada pelajaran yang sedang berlangsung{{ berikutnya ? '.' : ' saat ini.' }}</p>
+                    <p v-if="berikutnya" class="mt-2 rounded-lg bg-neutral-50 px-3 py-2 text-sm text-neutral-600">Berikutnya: <b class="text-neutral-900">{{ berikutnya.mata_pelajaran }}</b> ({{ berikutnya.guru }}) pukul {{ berikutnya.jam_mulai }}</p>
+                </div>
+
                 <div class="grid gap-4 md:grid-cols-2">
                     <Link :href="q('portal.kehadiran')" class="card group flex flex-col gap-3 p-5 transition-all hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-card-hover">
                         <div class="flex items-center justify-between">
@@ -103,6 +130,28 @@ const q = (name) => route(name, props.siswa ? { siswa_id: props.siswa.id } : {})
                         <p v-else class="text-sm text-neutral-400">Nilai belum dipublikasikan oleh guru.</p>
                     </Link>
                 </div>
+
+                <section class="card p-5">
+                    <h2 class="text-lg font-bold tracking-tight text-neutral-900">Jadwal Pelajaran</h2>
+                    <p class="text-sm text-neutral-500">Semester {{ tahunAjaran?.semester_aktif ?? '-' }} &middot; termasuk mapel pilihan yang diikuti.</p>
+                    <p v-if="!jadwal.length" class="mt-3 rounded-xl bg-neutral-50 py-6 text-center text-sm text-neutral-500">Jadwal belum tersedia.</p>
+                    <div v-else class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <div v-for="(nama, h) in hariList" :key="h" class="rounded-xl border p-3" :class="Number(h) === hariIni ? 'border-primary-300 bg-primary-50/40' : 'border-neutral-200'">
+                            <div class="mb-2 flex items-center justify-between">
+                                <h3 class="font-bold text-neutral-900">{{ nama }}</h3>
+                                <span v-if="Number(h) === hariIni" class="rounded-full bg-primary-900 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Hari ini</span>
+                            </div>
+                            <p v-if="!jadwalHari(Number(h)).length" class="py-3 text-center text-xs text-neutral-400">Tidak ada jadwal.</p>
+                            <div class="space-y-2">
+                                <div v-for="j in jadwalHari(Number(h))" :key="j.id" class="rounded-lg border border-neutral-200 bg-white p-2.5">
+                                    <p class="text-xs font-bold text-primary-900">{{ j.jam_mulai }} - {{ j.jam_selesai }}<span v-if="j.ruang" class="font-medium text-neutral-500"> &middot; {{ j.ruang }}</span></p>
+                                    <p class="break-words font-semibold leading-tight text-neutral-900">{{ j.mata_pelajaran }}<span v-if="j.pilihan" class="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 align-middle">Pilihan</span></p>
+                                    <p class="break-words text-xs text-neutral-500">{{ j.guru }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </template>
         </div>
     </AppLayout>

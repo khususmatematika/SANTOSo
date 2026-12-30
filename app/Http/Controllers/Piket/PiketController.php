@@ -36,6 +36,8 @@ class PiketController extends Controller
             'labelTanggal' => $tanggal->locale('id')->translatedFormat('l, d F Y'),
             'bisaMengingatkan' => $tanggal->lte(today()) && $tanggal->gte(today()->subDays((int) config('santoso.batas_isi_jurnal_hari'))),
             'adalahHariIni' => $tanggal->isToday(),
+            'jamPelajaran' => collect(config('santoso.jam_pelajaran')[$tanggal->dayOfWeekIso] ?? [])
+                ->map(fn ($j) => ['nomor' => $j[0], 'mulai' => $j[1], 'selesai' => $j[2]])->values(),
             ...$data,
         ]);
     }
