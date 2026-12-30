@@ -63,7 +63,7 @@ onMounted(async () => {
             // Sinkronkan ke server bila perangkat sudah berlangganan tetapi server belum mencatat.
             if (sub && info.jumlah === 0) await api('/push/langganan', 'POST', sub.toJSON());
         } catch (e) {
-            pesan.value = 'Service worker belum siap. Muat ulang halaman, lalu coba Aktifkan.';
+            pesan.value = 'Service worker belum siap (' + (e && e.message ? e.message : 'tidak diketahui') + '). Muat ulang halaman, lalu coba Aktifkan.';
         }
     } catch (e) {
         tampil.value = false;

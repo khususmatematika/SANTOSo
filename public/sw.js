@@ -1,11 +1,11 @@
 /* Service worker SANTOSO: hanya mempercepat aset statis dan menampilkan halaman offline.
    Halaman dan data (Inertia/API) selalu diambil dari server, tidak pernah disimpan. */
-const VERSI = 'santoso-v7';
+const VERSI = 'santoso-v8';
 const OFFLINE = '/offline.html';
 const ASET = [OFFLINE, '/icons/icon-192.png', '/images/santoso-mark.svg', '/images/maskot-normal.webp', '/images/maskot-tutup.webp', '/images/maskot-tunjuk.webp', '/images/maskot-intip.webp', '/images/maskot-sedih.webp', '/images/maskot-lambai.webp', '/images/maskot-bawah.webp'];
 
 self.addEventListener('install', (e) => {
-    e.waitUntil(caches.open(VERSI).then((c) => c.addAll(ASET)).then(() => self.skipWaiting()));
+    e.waitUntil(caches.open(VERSI).then((c) => Promise.allSettled(ASET.map((u) => c.add(u)))).catch(() => {}).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
