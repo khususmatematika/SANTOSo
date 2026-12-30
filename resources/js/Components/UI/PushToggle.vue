@@ -32,8 +32,16 @@ function keBytes(b64) {
     return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
+// Ambil registrasi service worker; daftarkan sendiri bila belum ada, dan jangan menunggu selamanya.
+async function ambilReg() {
+    let reg = await navigator.serviceWorker.getRegistration('/');
+    if (!reg) reg = await navigator.serviceWorker.register('/sw.js');
+    const batas = new Promise((_, tolak) => setTimeout(() => tolak(new Error('sw timeout')), 8000));
+    return Promise.race([navigator.serviceWorker.ready, batas]);
+}
+
 async function langgananSaatIni() {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await ambilReg();
     return reg.pushManager.getSubscription();
 }
 
@@ -48,11 +56,15 @@ onMounted(async () => {
         }
         kunci = info.kunci;
         ditolak.value = Notification.permission === 'denied';
-        const sub = await langgananSaatIni();
-        aktif.value = !!sub && Notification.permission === 'granted';
-        // Sinkronkan ke server bila perangkat sudah berlangganan tetapi server belum mencatat.
-        if (sub && info.jumlah === 0) await api('/push/langganan', 'POST', sub.toJSON());
         tampil.value = true;
+        try {
+            const sub = await langgananSaatIni();
+            aktif.value = !!sub && Notification.permission === 'granted';
+            // Sinkronkan ke server bila perangkat sudah berlangganan tetapi server belum mencatat.
+            if (sub && info.jumlah === 0) await api('/push/langganan', 'POST', sub.toJSON());
+        } catch (e) {
+            pesan.value = 'Service worker belum siap. Muat ulang halaman, lalu coba Aktifkan.';
+        }
     } catch (e) {
         tampil.value = false;
     }
@@ -68,7 +80,7 @@ async function nyalakan() {
             pesan.value = 'Izin notifikasi tidak diberikan.';
             return;
         }
-        const reg = await navigator.serviceWorker.ready;
+        const reg = await ambilReg();
         let sub = await reg.pushManager.getSubscription();
         if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keBytes(kunci) });
         await api('/push/langganan', 'POST', sub.toJSON());
@@ -76,7 +88,7 @@ async function nyalakan() {
         const h = await api('/push/uji', 'POST');
         pesan.value = h.terkirim > 0 ? 'Aktif. Notifikasi uji sudah dikirim.' : 'Aktif.';
     } catch (e) {
-        pesan.value = 'Gagal mengaktifkan notifikasi.';
+        pesan.value = 'Gagal mengaktifkan notifikasi: ' + (e && e.message ? e.message : 'tidak diketahui');
     } finally {
         sibuk.value = false;
     }
