@@ -14,6 +14,8 @@ const props = defineProps({
     kelasList: Array,
     jenisList: Array,
     tingkatSp: Array,
+    ambang: { type: Number, default: 3 },
+    menunggu: { type: Number, default: 0 },
 });
 
 const page = usePage();
@@ -25,6 +27,7 @@ const f = reactive({
     sampai: props.filters.sampai ?? '',
     kelas: props.filters.kelas ?? '',
     jenis: props.filters.jenis ?? '',
+    status: props.filters.status ?? '',
     cari: props.filters.cari ?? '',
 });
 
@@ -36,6 +39,26 @@ function terapkan() {
 function hapus(r) {
     if (!confirm(`Hapus catatan pelanggaran ${r.siswa_nama} (${r.jenis})?`)) return;
     router.delete(route('tatib.pelanggaran.destroy', r.id), { preserveScroll: true });
+}
+
+const LABEL_STATUS = {
+    pembinaan: { teks: 'Pembinaan (poin belum diterapkan)', kelas: 'bg-neutral-100 text-neutral-600' },
+    menunggu: { teks: 'Menunggu konfirmasi poin', kelas: 'bg-amber-100 text-amber-700' },
+    diterapkan: { teks: 'Poin diterapkan', kelas: 'bg-red-100 text-danger' },
+};
+
+function putuskan(r, keputusan) {
+    const tanya = keputusan === 'terapkan'
+        ? `Terapkan ${r.poin} poin untuk ${r.siswa_nama} (${r.jenis}, ke-${r.urutan_ke})?`
+        : `Jangan terapkan poin untuk ${r.siswa_nama}? Pelanggaran tetap tercatat sebagai pembinaan.`;
+    if (!confirm(tanya)) return;
+    const catatan = window.prompt('Catatan keputusan (boleh dikosongkan):', '') ?? '';
+    router.patch(route('tatib.pelanggaran.konfirmasi', r.id), { keputusan, catatan }, { preserveScroll: true });
+}
+
+function lihatMenunggu() {
+    f.status = 'menunggu';
+    terapkan();
 }
 
 const cariRekap = ref('');
@@ -57,12 +80,17 @@ const rekapTersaring = computed(() => {
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-neutral-900">Pelanggaran Siswa</h1>
-                    <p class="mt-1 text-sm text-neutral-500">Poin diakumulasi per tahun ajaran. SP otomatis terdeteksi dari ambang poin.</p>
+                    <p class="mt-1 text-sm text-neutral-500">Semua pelanggaran tercatat. Poin baru dihitung setelah dikonfirmasi tatib; pelanggaran yang sama ke-{{ ambang }} dan seterusnya menunggu konfirmasi, sebelum itu masuk pembinaan.</p>
                 </div>
                 <button @click="showCatat = true" class="btn-primary inline-flex shrink-0 items-center gap-1.5">
                     <MaterialIcon name="add" class="text-lg" />
                     <span>Catat Pelanggaran</span>
                 </button>
+            </div>
+
+            <div v-if="menunggu" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                <span><b>{{ menunggu }}</b> pelanggaran menunggu konfirmasi poin.</span>
+                <button @click="lihatMenunggu" class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">Tinjau sekarang</button>
             </div>
 
             <div class="flex gap-1 border-b border-neutral-200">
@@ -78,7 +106,7 @@ const rekapTersaring = computed(() => {
 
             <!-- Riwayat -->
             <div v-if="tab === 'riwayat'" class="space-y-4">
-                <div class="card grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-6">
+                <div class="card grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-7">
                     <input v-model="f.dari" type="date" class="input-field" />
                     <input v-model="f.sampai" type="date" class="input-field" />
                     <select v-model="f.kelas" class="input-field">
@@ -88,6 +116,12 @@ const rekapTersaring = computed(() => {
                     <select v-model="f.jenis" class="input-field">
                         <option value="">Semua jenis</option>
                         <option v-for="j in jenisList" :key="j.id" :value="j.id">{{ j.nama }}</option>
+                    </select>
+                    <select v-model="f.status" class="input-field">
+                        <option value="">Semua status poin</option>
+                        <option value="menunggu">Menunggu konfirmasi</option>
+                        <option value="pembinaan">Pembinaan</option>
+                        <option value="diterapkan">Poin diterapkan</option>
                     </select>
                     <input v-model="f.cari" type="text" placeholder="Cari nama/NIS" class="input-field" @keyup.enter="terapkan" />
                     <button @click="terapkan" class="btn-primary inline-flex items-center justify-center gap-1.5">
@@ -110,10 +144,20 @@ const rekapTersaring = computed(() => {
                                 <span v-if="r.kategori" class="badge" :class="KATEGORI_PELANGGARAN[r.kategori]">{{ r.kategori }}</span>
                             </p>
                             <p v-if="r.keterangan" class="mt-0.5 text-xs text-neutral-500">{{ r.keterangan }}</p>
-                            <p class="mt-1 text-xs text-neutral-400">{{ r.tanggal }} - dicatat {{ r.pencatat }}</p>
+                            <p class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
+                                <span class="badge bg-neutral-100 text-neutral-700">Pelanggaran ke-{{ r.urutan_ke }}</span>
+                                <span class="badge" :class="LABEL_STATUS[r.status_poin]?.kelas">{{ LABEL_STATUS[r.status_poin]?.teks }}</span>
+                            </p>
+                            <p class="mt-1 text-xs text-neutral-400">{{ r.tanggal }} - dicatat {{ r.pencatat }}<span v-if="r.dikonfirmasi"> - diputuskan {{ r.dikonfirmasi }}</span></p>
+                            <p v-if="r.catatan_konfirmasi" class="text-xs italic text-neutral-500">Catatan: {{ r.catatan_konfirmasi }}</p>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                <button v-if="r.status_poin !== 'diterapkan'" @click="putuskan(r, 'terapkan')" class="rounded-lg bg-danger px-2.5 py-1 text-xs font-semibold text-white hover:opacity-90">Terapkan poin</button>
+                                <button v-if="r.status_poin !== 'pembinaan'" @click="putuskan(r, 'pembinaan')" class="rounded-lg border border-neutral-300 px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">Jangan terapkan (pembinaan)</button>
+                            </div>
                         </div>
                         <div class="flex shrink-0 flex-col items-end gap-1">
-                            <p class="text-lg font-bold text-danger">+{{ r.poin }}</p>
+                            <p class="text-lg font-bold" :class="r.status_poin === 'diterapkan' ? 'text-danger' : 'text-neutral-400'">{{ r.status_poin === 'diterapkan' ? '+' + r.poin : r.poin }}</p>
+                            <p class="text-[10px] uppercase tracking-wide text-neutral-400">{{ r.status_poin === 'diterapkan' ? 'poin' : 'poin (belum dihitung)' }}</p>
                             <button @click="hapus(r)" class="btn-icon btn-icon-danger" title="Hapus">
                                 <MaterialIcon name="delete" class="text-lg" />
                             </button>
@@ -184,6 +228,6 @@ const rekapTersaring = computed(() => {
             </div>
         </div>
 
-        <CatatModal :show="showCatat" :kelas-list="kelasList" :jenis-list="jenisList" @close="showCatat = false" />
+        <CatatModal :show="showCatat" :kelas-list="kelasList" :jenis-list="jenisList" :ambang="ambang" @close="showCatat = false" />
     </AppLayout>
 </template>

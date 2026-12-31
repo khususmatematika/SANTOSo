@@ -71,6 +71,7 @@ class KehadiranController extends Controller
                 'status' => $p->status,
                 'keterangan_guru' => $p->keterangan,
                 'catatan_tatib' => $p->catatan_tatib,
+                'dari_buku_tamu' => $p->izin_id !== null,
             ];
         });
 

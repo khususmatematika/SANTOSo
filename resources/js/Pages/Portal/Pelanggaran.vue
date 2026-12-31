@@ -79,7 +79,9 @@ function persen() {
                             <p v-if="r.keterangan" class="mt-1 text-xs italic text-neutral-500">{{ r.keterangan }}</p>
                             <span v-if="r.kategori" class="mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium capitalize" :class="KATEGORI_PELANGGARAN[r.kategori]">{{ r.kategori }}</span>
                         </div>
-                        <span class="shrink-0 rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-danger">+{{ r.poin }}</span>
+                        <span v-if="r.status_poin === 'diterapkan'" class="shrink-0 rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-danger">+{{ r.poin }}</span>
+                        <span v-else-if="r.status_poin === 'menunggu'" class="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">Menunggu keputusan</span>
+                        <span v-else class="shrink-0 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-600">Pembinaan</span>
                     </div>
                 </div>
             </template>

@@ -42,6 +42,7 @@ use App\Http\Controllers\Tatib\DashboardController as TatibDashboardController;
 use App\Http\Controllers\Tatib\KehadiranController as TatibKehadiranController;
 use App\Http\Controllers\Tatib\AturanPoinController;
 use App\Http\Controllers\Tatib\PelanggaranController;
+use App\Http\Controllers\Tatib\BukuTamuController;
 use App\Http\Controllers\Bk\DashboardController as BkDashboardController;
 use App\Http\Controllers\Piket\PiketController;
 use App\Http\Controllers\Bersama\KelasSiswaController;
@@ -209,6 +210,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::delete('jadwal/{jadwal}', [JadwalController::class, 'destroy'])->name('jadwal.destroy');
     Route::get('jadwal-template/download', [JadwalController::class, 'downloadTemplate'])->name('jadwal.template');
     Route::post('jadwal/import', [JadwalController::class, 'import'])->name('jadwal.import');
+    Route::post('jadwal-agama/sinkron', [JadwalController::class, 'sinkronAgama'])->name('jadwal.sinkron-agama');
 
     Route::get('jurnal', [JurnalMonitoringController::class, 'index'])->name('jurnal.index');
     Route::get('rekap-kehadiran-guru', [\App\Http\Controllers\Admin\RekapKehadiranGuruController::class, 'index'])->name('rekap-kehadiran-guru.index');
@@ -314,8 +316,18 @@ Route::middleware(['auth', 'role:tatib'])->prefix('tatib')->name('tatib.')->grou
     Route::put('prestasi-aturan', [TatibPrestasiController::class, 'simpanAturan'])->name('prestasi.aturan');
 
     Route::get('pelanggaran', [PelanggaranController::class, 'index'])->name('pelanggaran.index');
+    Route::get('pelanggaran/riwayat-siswa', [PelanggaranController::class, 'riwayatSiswa'])->name('pelanggaran.riwayat-siswa');
     Route::post('pelanggaran', [PelanggaranController::class, 'store'])->name('pelanggaran.store');
+    Route::patch('pelanggaran/{pelanggaran}/konfirmasi', [PelanggaranController::class, 'konfirmasi'])->name('pelanggaran.konfirmasi');
     Route::delete('pelanggaran/{pelanggaran}', [PelanggaranController::class, 'destroy'])->name('pelanggaran.destroy');
+});
+
+// ---- Buku tamu perizinan (tatib, piket, admin) ----
+Route::middleware(['auth', 'role:tatib|piket|admin'])->prefix('buku-tamu')->name('buku-tamu.')->group(function () {
+    Route::get('/', [BukuTamuController::class, 'index'])->name('index');
+    Route::get('siswa', [BukuTamuController::class, 'cariSiswa'])->name('siswa');
+    Route::post('/', [BukuTamuController::class, 'store'])->name('store');
+    Route::delete('{izin}', [BukuTamuController::class, 'destroy'])->name('destroy');
 });
 
 // ---- Grup Piket KBM (admin/kurikulum juga dapat mengakses) ----

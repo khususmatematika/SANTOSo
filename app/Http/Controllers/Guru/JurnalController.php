@@ -11,6 +11,7 @@ use App\Models\TahunAjaran;
 use App\Models\MateriPembelajaran;
 use App\Services\Akademik\KelasService;
 use App\Services\Jurnal\DispensasiService;
+use App\Services\Jurnal\IzinSiswaService;
 use App\Services\Jurnal\JurnalGuruService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +28,7 @@ class JurnalController extends Controller
         private readonly KelasService $kelasService,
         private readonly JurnalGuruService $jurnalService,
         private readonly DispensasiService $dispensasi,
+        private readonly IzinSiswaService $izin,
     ) {
     }
 
@@ -144,7 +146,7 @@ class JurnalController extends Controller
         $jadwal->load(['pembelajaran.mataPelajaran', 'pembelajaran.kelas']);
         $p = $jadwal->pembelajaran;
 
-        $siswa = $this->kelasService->siswaDiKelas($p->kelas_type, $p->kelas_id, $p->tahun_ajaran_id);
+        $siswa = $this->kelasService->siswaPembelajaran($p);
 
         $materiOptions = $this->opsiMateri($p);
 
@@ -157,6 +159,9 @@ class JurnalController extends Controller
 
         // Siswa yang sedang didispensasi (oleh guru mana pun) otomatis berstatus dispen.
         $disp = $this->dispensasi->untukSesi($siswa->pluck('id')->all(), $tanggal, $jadwal->jam_mulai, $jadwal->jam_selesai);
+
+        // Siswa yang tercatat sakit/izin di buku tamu perizinan pada tanggal ini.
+        $izin = $this->izin->untukTanggal($siswa->pluck('id')->all(), $tanggal);
 
         return Inertia::render('Guru/Jurnal/Form', [
             'jadwal' => [
@@ -176,8 +181,25 @@ class JurnalController extends Controller
                 'materi' => $jurnal?->materi ?? '',
                 'catatan' => $jurnal?->catatan ?? '',
             ],
-            'siswa' => $siswa->map(function ($s) use ($presensi, $disp) {
+            'siswa' => $siswa->map(function ($s) use ($presensi, $disp, $izin) {
                 $pr = $presensi->get($s->id);
+
+                // Izin dari buku tamu: terkunci sebagai sakit/izin, kecuali tatib sudah menetapkan status lain secara manual.
+                $iz = $izin->get($s->id);
+                if ($iz && (! $pr || $pr->izin_id || ! $pr->diverifikasi_at)) {
+                    return [
+                        'siswa_id' => $s->id,
+                        'nama' => $s->nama,
+                        'nis' => $s->nis,
+                        'status' => 'tidak_masuk',
+                        'keterangan' => IzinSiswaService::keterangan($iz),
+                        'dispensasi' => null,
+                        'terkunci' => true,
+                        'status_final' => $iz->jenis === 'sakit' ? 'sakit' : 'izin',
+                        'catatan_tatib' => IzinSiswaService::catatan($iz),
+                    ];
+                }
+
                 $terkunci = $pr?->diverifikasi_at !== null;
                 $d = $terkunci ? null : $disp->get($s->id);
 
@@ -237,10 +259,11 @@ class JurnalController extends Controller
             throw ValidationException::withMessages(['materi' => 'Materi wajib diisi.']);
         }
 
-        $siswaKelas = $this->kelasService->siswaDiKelas($p->kelas_type, $p->kelas_id, $p->tahun_ajaran_id);
+        $siswaKelas = $this->kelasService->siswaPembelajaran($p);
         $idKelas = $siswaKelas->pluck('id')->all();
 
         $disp = $this->dispensasi->untukSesi($idKelas, $tanggal, $jadwal->jam_mulai, $jadwal->jam_selesai);
+        $izin = $this->izin->untukTanggal($idKelas, $tanggal);
 
         $galatPresensi = [];
         $input = collect();
@@ -248,6 +271,15 @@ class JurnalController extends Controller
         foreach ($validated['presensi'] as $i => $item) {
             if (! in_array((int) $item['siswa_id'], $idKelas, true)) {
                 $galatPresensi["presensi.{$i}.siswa_id"] = 'Siswa bukan anggota kelas ini.';
+                continue;
+            }
+
+            // Sakit/izin dari buku tamu ditetapkan otomatis (tidak dapat diubah dari jurnal).
+            if ($izin->has((int) $item['siswa_id'])) {
+                $item['status'] = 'tidak_masuk';
+                $item['keterangan'] = null;
+                $input->put((int) $item['siswa_id'], $item);
+
                 continue;
             }
 
@@ -269,7 +301,7 @@ class JurnalController extends Controller
             throw ValidationException::withMessages($galatPresensi);
         }
 
-        DB::transaction(function () use ($validated, $jadwal, $p, $tanggal, $siswaKelas, $input, $disp) {
+        DB::transaction(function () use ($validated, $jadwal, $p, $tanggal, $siswaKelas, $input, $disp, $izin) {
             $jurnal = JurnalMengajar::firstOrNew([
                 'jadwal_pelajaran_id' => $jadwal->id,
                 'tanggal' => $tanggal->toDateString(),
@@ -291,6 +323,22 @@ class JurnalController extends Controller
 
             foreach ($siswaKelas as $siswa) {
                 $baris = $existing->get($siswa->id);
+
+                // Izin dari buku tamu: status final sakit/izin langsung berlaku.
+                if ($iz = $izin->get($siswa->id)) {
+                    if (! $baris) {
+                        PresensiSiswa::withoutEvents(fn () => PresensiSiswa::create([
+                            'jurnal_mengajar_id' => $jurnal->id,
+                            'siswa_id' => $siswa->id,
+                            'tahun_ajaran_id' => $p->tahun_ajaran_id,
+                        ] + IzinSiswaService::nilai($iz)));
+                        continue;
+                    }
+                    if ($baris->izin_id || ! $baris->diverifikasi_at) {
+                        $baris->update(IzinSiswaService::nilai($iz));
+                        continue;
+                    }
+                }
 
                 // Baris yang sudah diverifikasi tatib dikunci: guru tidak boleh mengubahnya.
                 if ($baris && $baris->diverifikasi_at) {

@@ -1,6 +1,5 @@
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
@@ -14,7 +13,10 @@ defineProps({
 <template>
     <AppLayout title="Profil">
         <div class="mx-auto max-w-2xl space-y-6 p-4 md:p-6">
-            <PageHeader title="Profil Saya" subtitle="Kelola informasi akun dan keamanan Anda." />
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight text-neutral-900">Profil Saya</h1>
+                <p class="mt-1 text-sm text-neutral-500">Kelola informasi akun dan keamanan Anda.</p>
+            </div>
 
             <div class="card p-6">
                 <UpdateProfileInformationForm :must-verify-email="mustVerifyEmail" :status="status" />

@@ -27,6 +27,7 @@ class PresensiSiswa extends Model
         'status_awal',
         'keterangan',
         'dispensasi_id',
+        'izin_id',
         'catatan_tatib',
         'diverifikasi_oleh',
         'diverifikasi_at',

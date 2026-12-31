@@ -34,10 +34,7 @@ class InputNilaiController extends Controller
             ->where('semester', $tahunAjaranAktif?->semester_aktif)
             ->get()
             ->map(function (Pembelajaran $p) {
-                $totalSiswa = AnggotaKelas::where('kelas_type', $p->kelas_type)
-                    ->where('kelas_id', $p->kelas_id)
-                    ->where('tahun_ajaran_id', $p->tahun_ajaran_id)
-                    ->count();
+                $totalSiswa = app(\App\Services\Akademik\KelasService::class)->jumlahSiswaPembelajaran($p);
 
                 $siswaLengkap = Nilai::where('pembelajaran_id', $p->id)
                     ->where('status', 'lengkap')
@@ -88,6 +85,7 @@ class InputNilaiController extends Controller
             ->get()
             ->pluck('siswa')
             ->filter()
+            ->filter(fn ($s) => \App\Services\Jadwal\AgamaJadwalService::cocokAgama($s, $pembelajaran))
             ->sortBy('nama')
             ->values();
 
@@ -257,6 +255,7 @@ class InputNilaiController extends Controller
             ->get()
             ->pluck('siswa')
             ->filter()
+            ->filter(fn ($s) => \App\Services\Jadwal\AgamaJadwalService::cocokAgama($s, $pembelajaran))
             ->sortBy('nama')
             ->values();
 

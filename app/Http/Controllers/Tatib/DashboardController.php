@@ -28,6 +28,8 @@ class DashboardController extends Controller
             ->whereDate('tanggal', today())
             ->count();
 
+        $poinMenunggu = PelanggaranSiswa::where('tahun_ajaran_id', $taId)->where('status_poin', PelanggaranSiswa::POIN_MENUNGGU)->count();
+
         $panggilanAktif = PanggilanSiswa::where('tahun_ajaran_id', $taId)->where('status', 'dipanggil')->count();
 
         $melampaui = $taId ? $rekap->siswaMelampauiSp($taId) : collect();
@@ -38,6 +40,7 @@ class DashboardController extends Controller
                 'belum_diverifikasi' => $belumDiverifikasi,
                 'pelanggaran_hari_ini' => $pelanggaranHariIni,
                 'panggilan_aktif' => $panggilanAktif,
+                'poin_menunggu' => $poinMenunggu,
                 'siswa_sp' => $melampaui->count(),
             ],
             'siswaSp' => $melampaui->take(8)->map(fn ($r) => [

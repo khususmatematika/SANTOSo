@@ -53,6 +53,10 @@ function ubah(j) {
     showForm.value = true;
 }
 
+function sinkronAgama() {
+    router.post(route('admin.jadwal.sinkron-agama'), {}, { preserveScroll: true });
+}
+
 function hapus(j) {
     if (!confirm(`Hapus jadwal ${j.mata_pelajaran} - ${j.kelas_nama}?`)) return;
     router.delete(route('admin.jadwal.destroy', j.id), { preserveScroll: true });
@@ -82,6 +86,10 @@ const perHari = computed(() =>
                         <MaterialIcon name="download" class="text-lg" />
                         <span class="hidden sm:inline">Template</span>
                     </a>
+                    <button @click="sinkronAgama" :disabled="!totalJadwal" class="btn-secondary inline-flex items-center gap-1.5 disabled:opacity-40" title="Buat jadwal Agama Kristen/Katolik/Hindu/Buddha/Konghucu berbarengan dengan jam agama kelas">
+                        <MaterialIcon name="sync" class="text-lg" />
+                        <span class="hidden sm:inline">Sinkron Agama</span>
+                    </button>
                     <button @click="showImport = true" class="btn-secondary inline-flex items-center gap-1.5">
                         <MaterialIcon name="upload" class="text-lg" />
                         <span>Impor</span>
@@ -98,7 +106,7 @@ const perHari = computed(() =>
             </div>
 
             <div v-if="importResult" class="card border-l-4 border-l-success p-4">
-                <p class="text-sm font-medium text-success">{{ importResult.sukses }} jadwal berhasil diimpor.</p>
+                <p class="text-sm font-medium text-success">{{ importResult.sukses }} {{ importResult.satuan ?? 'jadwal berhasil diimpor.' }}</p>
                 <ul v-if="importResult.info?.length" class="mt-1 list-disc pl-5 text-xs text-neutral-600">
                     <li v-for="(pesan, i) in importResult.info" :key="i">{{ pesan }}</li>
                 </ul>

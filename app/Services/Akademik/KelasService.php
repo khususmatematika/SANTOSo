@@ -27,6 +27,23 @@ class KelasService
             ->values();
     }
 
+    /** Siswa aktif sebuah pembelajaran; mapel agama di kelas reguler hanya siswa seagama. */
+    public function siswaPembelajaran(\App\Models\Pembelajaran $p): Collection
+    {
+        return $this->siswaDiKelas($p->kelas_type, $p->kelas_id, $p->tahun_ajaran_id)
+            ->filter(fn ($s) => \App\Services\Jadwal\AgamaJadwalService::cocokAgama($s, $p))
+            ->values();
+    }
+
+    public function jumlahSiswaPembelajaran(\App\Models\Pembelajaran $p): int
+    {
+        if ($p->kelas_type !== 'reguler' || \App\Services\Jadwal\AgamaJadwalService::agamaMapel($p->mataPelajaran?->nama) === '') {
+            return AnggotaKelas::where('kelas_type', $p->kelas_type)->where('kelas_id', $p->kelas_id)->where('tahun_ajaran_id', $p->tahun_ajaran_id)->count();
+        }
+
+        return $this->siswaPembelajaran($p)->count();
+    }
+
     /** Daftar kelas reguler pada tahun ajaran tertentu. */
     public function kelasReguler(int $tahunAjaranId): Collection
     {

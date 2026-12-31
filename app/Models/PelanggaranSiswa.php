@@ -20,15 +20,26 @@ class PelanggaranSiswa extends Model
         'jenis_pelanggaran_id',
         'tanggal',
         'poin',
+        'status_poin',
+        'urutan_ke',
+        'dikonfirmasi_oleh',
+        'dikonfirmasi_at',
+        'catatan_konfirmasi',
         'keterangan',
         'dicatat_oleh',
     ];
+
+    /** Poin dihitung hanya bila sudah diterapkan oleh tatib. */
+    public const POIN_DITERAPKAN = 'diterapkan';
+    public const POIN_MENUNGGU = 'menunggu';
+    public const POIN_PEMBINAAN = 'pembinaan';
 
     protected function casts(): array
     {
         return [
             'tanggal' => 'date',
             'poin' => 'integer',
+            'dikonfirmasi_at' => 'datetime',
         ];
     }
 

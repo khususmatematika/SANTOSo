@@ -39,6 +39,7 @@ class RekapPoinService
         return PelanggaranSiswa::query()
             ->selectRaw('siswa_id, SUM(poin) as total')
             ->where('tahun_ajaran_id', $tahunAjaranId)
+            ->where('status_poin', PelanggaranSiswa::POIN_DITERAPKAN)
             ->when($siswaIds !== null, fn ($q) => $q->whereIn('siswa_id', $siswaIds))
             ->groupBy('siswa_id')
             ->pluck('total', 'siswa_id')

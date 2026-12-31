@@ -1,5 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
+import MaterialIcon from '@/Components/UI/MaterialIcon.vue';
 
 const props = defineProps({
     status: Number,
@@ -39,12 +40,18 @@ const info = pesan[props.status] ?? {
 </script>
 
 <template>
-    <div class="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-4 text-center">
-        <p class="text-6xl font-bold text-primary-700">{{ status }}</p>
-        <h1 class="mt-4 text-xl font-semibold text-neutral-800">{{ info.judul }}</h1>
-        <p class="mt-2 max-w-sm text-sm text-neutral-500">{{ info.deskripsi }}</p>
-        <Link href="/" class="mt-6 rounded-md bg-primary-700 px-4 py-2 text-sm font-medium text-white hover:bg-primary-800">
-            Kembali ke Beranda
-        </Link>
+    <div class="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-4 py-10">
+        <div class="card w-full max-w-md p-8 text-center">
+            <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+                <MaterialIcon name="error_outline" class="text-4xl" />
+            </span>
+            <p class="mt-4 text-5xl font-bold tracking-tight text-primary-700">{{ status }}</p>
+            <h1 class="mt-3 text-xl font-bold tracking-tight text-neutral-900">{{ info.judul }}</h1>
+            <p class="mx-auto mt-2 max-w-sm text-sm text-neutral-500">{{ info.deskripsi }}</p>
+            <Link href="/" class="btn-primary mt-6">
+                <MaterialIcon name="home" class="text-lg" />
+                <span>Kembali ke Beranda</span>
+            </Link>
+        </div>
     </div>
 </template>

@@ -146,7 +146,7 @@ function terapkanMassal() {
                         <div class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-neutral-900">{{ r.siswa_nama }}</p>
+                                    <p class="font-semibold text-neutral-900">{{ r.siswa_nama }} <span v-if="r.dari_buku_tamu" class="badge bg-blue-100 text-blue-700">Buku tamu</span></p>
                                     <p class="text-xs text-neutral-400">{{ r.siswa_nis }} &middot; {{ r.kelas }}</p>
                                 </div>
                                 <span class="badge shrink-0" :class="kelasStatus(r.status)">{{ labelStatus(r.status) }}</span>
@@ -186,7 +186,7 @@ function terapkanMassal() {
                             <tr v-for="r in presensi.data" :key="r.id" class="align-top hover:bg-neutral-50">
                                 <td class="px-4 py-3"><input type="checkbox" v-model="terpilih" :value="r.id" class="rounded border-neutral-300 text-primary-700" /></td>
                                 <td class="px-4 py-3">
-                                    <p class="font-medium text-neutral-900">{{ r.siswa_nama }}</p>
+                                    <p class="font-medium text-neutral-900">{{ r.siswa_nama }} <span v-if="r.dari_buku_tamu" class="badge bg-blue-100 text-blue-700">Buku tamu</span></p>
                                     <p class="text-xs text-neutral-400">{{ r.siswa_nis }} &middot; {{ r.kelas }}</p>
                                     <span class="badge mt-1" :class="kelasStatus(r.status)">{{ labelStatus(r.status) }}</span>
                                 </td>

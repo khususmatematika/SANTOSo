@@ -10,6 +10,7 @@ use App\Models\KelasPilihan;
 use App\Models\KelasReguler;
 use App\Models\Pembelajaran;
 use App\Models\TahunAjaran;
+use App\Services\Jadwal\AgamaJadwalService;
 use App\Services\Jadwal\JadwalService;
 use App\Services\Referensi\ImportJadwalGridService;
 use App\Services\Referensi\ImportJadwalService;
@@ -173,7 +174,24 @@ class JadwalController extends Controller
     {
         $hasil = $service->import($request->file('file')->getRealPath());
 
+        // Jadwal agama siswa non-Islam dibuat otomatis berbarengan dengan jam agama kelasnya.
+        $agama = app(AgamaJadwalService::class)->sinkron();
+        $hasil['info'] = array_merge($hasil['info'] ?? [], $agama['dibuat'] ? [$agama['dibuat'].' jadwal agama (Kristen/Katolik/Hindu/Buddha/Konghucu) dibuat otomatis berbarengan dengan jam agama kelas.'] : [], $agama['info']);
+        $hasil['gagal'] = array_merge($hasil['gagal'] ?? [], array_map(fn ($m) => 'Agama: '.$m, $agama['peringatan']));
+
         return back()->with('importResult', $hasil);
+    }
+
+    public function sinkronAgama(AgamaJadwalService $agama): RedirectResponse
+    {
+        $h = $agama->sinkron();
+
+        return back()->with('importResult', [
+            'sukses' => $h['dibuat'],
+            'satuan' => 'jadwal agama dibuat otomatis.',
+            'info' => $h['info'],
+            'gagal' => $h['peringatan'],
+        ]);
     }
 
     private function simpan(Request $request, ?JadwalPelajaran $jadwal): RedirectResponse

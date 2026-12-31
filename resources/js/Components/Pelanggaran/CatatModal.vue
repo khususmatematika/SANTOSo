@@ -8,6 +8,7 @@ const props = defineProps({
     show: Boolean,
     kelasList: Array,
     jenisList: Array,
+    ambang: { type: Number, default: 3 },
 });
 
 const emit = defineEmits(['close']);
@@ -24,6 +25,41 @@ const form = useForm({
 const jenisAktif = computed(() => props.jenisList.filter((j) => j.aktif));
 const jenisTerpilih = computed(() => props.jenisList.find((j) => j.id === form.jenis_pelanggaran_id));
 
+// Riwayat pelanggaran siswa terpilih
+const riwayat = ref([]);
+const memuatRiwayat = ref(false);
+let timer = null;
+
+watch(
+    () => [...form.siswa_ids],
+    (ids) => {
+        clearTimeout(timer);
+        if (!ids.length) {
+            riwayat.value = [];
+            return;
+        }
+        timer = setTimeout(async () => {
+            memuatRiwayat.value = true;
+            try {
+                const res = await window.axios.get(route('tatib.pelanggaran.riwayat-siswa'), { params: { siswa_ids: ids } });
+                riwayat.value = res.data;
+            } catch (e) {
+                riwayat.value = [];
+            } finally {
+                memuatRiwayat.value = false;
+            }
+        }, 250);
+    },
+);
+
+const LABEL = { pembinaan: 'Pembinaan', menunggu: 'Menunggu konfirmasi', diterapkan: 'Poin diterapkan' };
+const WARNA = { pembinaan: 'bg-neutral-100 text-neutral-600', menunggu: 'bg-amber-100 text-amber-700', diterapkan: 'bg-red-100 text-danger' };
+
+// Pelanggaran yang akan dicatat itu akan menjadi yang ke berapa bagi tiap siswa
+function keBerapa(r) {
+    return (Number(r.per_jenis?.[form.jenis_pelanggaran_id] ?? 0)) + 1;
+}
+
 watch(
     () => props.show,
     (v) => {
@@ -31,6 +67,7 @@ watch(
             form.reset();
             form.clearErrors();
             kelasId.value = null;
+            riwayat.value = [];
         }
     }
 );
@@ -59,6 +96,31 @@ function submit() {
                 <p v-if="form.errors.siswa_ids" class="mt-1 text-xs text-danger">{{ form.errors.siswa_ids }}</p>
             </div>
 
+            <div v-if="form.siswa_ids.length" class="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+                <p class="text-sm font-semibold text-neutral-700">Riwayat pelanggaran siswa terpilih <span class="font-normal text-neutral-400">(tahun ajaran ini)</span></p>
+                <p v-if="memuatRiwayat" class="mt-2 text-xs text-neutral-400">Memuat riwayat...</p>
+                <div v-else class="mt-2 max-h-56 space-y-3 overflow-y-auto pr-1">
+                    <div v-for="r in riwayat" :key="r.siswa_id" class="rounded-lg bg-white p-2.5 shadow-sm">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-sm font-medium text-neutral-900">{{ r.nama }}</p>
+                            <span class="text-xs text-neutral-500">{{ r.jumlah }} pelanggaran</span>
+                        </div>
+                        <p v-if="jenisTerpilih" class="mt-1 text-xs" :class="keBerapa(r) >= ambang ? 'font-semibold text-amber-700' : 'text-neutral-500'">
+                            Pelanggaran ini akan tercatat sebagai <b>ke-{{ keBerapa(r) }}</b> untuk jenis yang sama{{ keBerapa(r) >= ambang ? ' - poin menunggu konfirmasi tatib.' : ' - masuk pembinaan.' }}
+                        </p>
+                        <p v-if="!r.riwayat.length" class="mt-1 text-xs text-neutral-400">Belum pernah melanggar.</p>
+                        <ul v-else class="mt-1.5 space-y-1">
+                            <li v-for="h in r.riwayat" :key="h.id" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600">
+                                <span class="text-neutral-400">{{ h.tanggal }}</span>
+                                <span class="min-w-0 break-words">{{ h.jenis }}</span>
+                                <span class="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600">ke-{{ h.urutan_ke }}</span>
+                                <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold" :class="WARNA[h.status_poin]">{{ LABEL[h.status_poin] }}</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
             <div class="mt-5 space-y-4">
                 <div>
                     <label class="flex items-center gap-2 text-sm font-semibold text-neutral-700">
@@ -69,7 +131,7 @@ function submit() {
                         <option value="" disabled>Pilih jenis pelanggaran</option>
                         <option v-for="j in jenisAktif" :key="j.id" :value="j.id">[{{ j.kode }}] {{ j.nama }} ({{ j.poin }} poin)</option>
                     </select>
-                    <p v-if="jenisTerpilih" class="mt-1.5 text-xs text-neutral-500">Setiap siswa terpilih akan mendapat <b>{{ jenisTerpilih.poin }} poin</b>.</p>
+                    <p v-if="jenisTerpilih" class="mt-1.5 text-xs text-neutral-500">Poin jenis ini: <b>{{ jenisTerpilih.poin }}</b>. Poin baru dihitung setelah dikonfirmasi tatib.</p>
                     <p v-if="form.errors.jenis_pelanggaran_id" class="mt-1 text-xs text-danger">{{ form.errors.jenis_pelanggaran_id }}</p>
                 </div>
                 <div>

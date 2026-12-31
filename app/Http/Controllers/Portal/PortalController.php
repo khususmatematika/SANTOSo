@@ -338,6 +338,7 @@ class PortalController extends Controller
             ->orderBy('hari')
             ->orderBy('jam_mulai')
             ->get()
+            ->pipe(fn ($c) => \App\Services\Jadwal\AgamaJadwalService::untukSiswa($c, $siswa->agama))
             ->map(fn ($j) => [
                 'id' => $j->id,
                 'hari' => (int) $j->hari,

@@ -81,7 +81,7 @@ class RekapSiswaService
         $kredit = $this->prestasi->kreditPerSiswa($tahunAjaranId, $siswaIds);
 
         PelanggaranSiswa::query()
-            ->selectRaw('siswa_id, COUNT(*) as jumlah, SUM(poin) as total')
+            ->selectRaw("siswa_id, COUNT(*) as jumlah, SUM(CASE WHEN status_poin = 'diterapkan' THEN poin ELSE 0 END) as total")
             ->where('tahun_ajaran_id', $tahunAjaranId)
             ->whereIn('siswa_id', $siswaIds)
             ->groupBy('siswa_id')
@@ -110,7 +110,7 @@ class RekapSiswaService
             ->orderByDesc('id')
             ->get();
 
-        $poinPelanggaran = (int) $riwayat->sum('poin');
+        $poinPelanggaran = (int) $riwayat->where('status_poin', PelanggaranSiswa::POIN_DITERAPKAN)->sum('poin');
         $kreditPrestasi = (int) ($this->prestasi->kreditPerSiswa($tahunAjaranId, [$siswaId])[$siswaId] ?? 0);
         $total = $this->prestasi->bersih($poinPelanggaran, $kreditPrestasi);
         $sekarang = $this->poin->levelUntuk($total, $tingkat);
@@ -131,6 +131,8 @@ class RekapSiswaService
                 'nama' => $p->jenis?->nama ?? '-',
                 'kategori' => $p->jenis?->kategori,
                 'poin' => $p->poin,
+                'status_poin' => $p->status_poin,
+                'urutan_ke' => $p->urutan_ke,
                 'keterangan' => $p->keterangan,
                 'pencatat' => $p->pencatat?->nama,
             ])->values(),

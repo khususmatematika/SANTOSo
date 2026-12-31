@@ -47,6 +47,9 @@ return [
     | Jeda antar baris otomatis ditampilkan sebagai istirahat.
     | Kunci hari: 1=Senin ... 5=Jumat. Rabu & Kamis sama dengan Selasa.
     */
+    // Pelanggaran yang sama ke-N (dan seterusnya) menunggu konfirmasi tatib untuk poinnya; sebelum itu pembinaan.
+    'ambang_poin_berulang' => 3,
+
     'jam_pelajaran' => (function () {
         $selasa = [
             [1, '06:30', '07:15'], [2, '07:15', '08:00'], [3, '08:00', '08:45'], [4, '08:45', '09:30'],

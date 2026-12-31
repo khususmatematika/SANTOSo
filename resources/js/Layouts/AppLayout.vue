@@ -75,6 +75,7 @@ const roleMenus = {
     tatib: [
         { label: 'Dashboard Kesiswaan', route: 'tatib.dashboard', icon: 'shield_person' },
         { label: 'Verifikasi Kehadiran', route: 'tatib.kehadiran.index', icon: 'how_to_reg' },
+        { label: 'Buku Tamu Izin', route: 'buku-tamu.index', icon: 'menu_book' },
         { label: 'Catat Pelanggaran', route: 'tatib.pelanggaran.index', icon: 'gavel' },
         { label: 'Prestasi Siswa', route: 'tatib.prestasi.index', icon: 'emoji_events' },
         { label: 'Rekap Kelas', route: 'rekap.kelas', icon: 'summarize' },
@@ -83,6 +84,7 @@ const roleMenus = {
     ],
     piket: [
         { label: 'Piket KBM', route: 'piket.dashboard', icon: 'assignment_ind' },
+        { label: 'Buku Tamu Izin', route: 'buku-tamu.index', icon: 'menu_book' },
     ],
     bk: [
         { label: 'Dashboard BK', route: 'bk.dashboard', icon: 'psychology' },

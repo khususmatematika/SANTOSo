@@ -86,13 +86,28 @@ class JadwalService
             $mapel = $lain->mataPelajaran?->nama ?? '-';
             $kelas = $lain->kelas?->nama_kelas ?? '-';
 
+            // Pendidikan Agama berjalan bersamaan: siswa berbeda agama belajar di kelas yang sama pada jam yang sama,
+            // dan guru agama non-Islam (mis. Kristen/Katolik) boleh mengajar beberapa kelas sekaligus pada jam yang sama persis.
+            $agamaIni = AgamaJadwalService::agamaMapel($pembelajaran->mataPelajaran?->nama);
+            $agamaLain = AgamaJadwalService::agamaMapel($lain->mataPelajaran?->nama);
+            $keduanyaAgama = $agamaIni !== '' && $agamaLain !== '';
+            $jamSama = substr($j->jam_mulai, 0, 5) === $mulai && substr($j->jam_selesai, 0, 5) === $selesai;
+
             if ((int) $lain->guru_id === (int) $pembelajaran->guru_id) {
+                if ($keduanyaAgama && $jamSama && AgamaJadwalService::gabunganBolehSama($pembelajaran->mataPelajaran?->nama)) {
+                    continue;
+                }
+
                 $guru = $lain->guru?->user?->nama ?? 'Guru';
 
                 return "Bentrok guru: {$guru} sudah mengajar {$mapel} di {$kelas} pada {$jam}.";
             }
 
             if ($lain->kelas_type === $pembelajaran->kelas_type && (int) $lain->kelas_id === (int) $pembelajaran->kelas_id) {
+                if ($keduanyaAgama && $agamaIni !== $agamaLain) {
+                    continue;
+                }
+
                 return "Bentrok kelas: {$kelas} sudah memiliki pelajaran {$mapel} pada {$jam}.";
             }
         }

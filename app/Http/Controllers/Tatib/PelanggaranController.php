@@ -29,6 +29,7 @@ class PelanggaranController extends Controller
             'sampai' => ['nullable', 'date_format:Y-m-d'],
             'kelas' => ['nullable', 'integer'],
             'jenis' => ['nullable', 'integer'],
+            'status' => ['nullable', 'in:menunggu,pembinaan,diterapkan'],
         ]);
 
         $ta = TahunAjaran::aktif();
@@ -38,6 +39,7 @@ class PelanggaranController extends Controller
         $sampai = $request->query('sampai');
         $kelasId = $request->query('kelas');
         $jenisId = $request->query('jenis');
+        $status = $request->query('status');
         $cari = trim((string) $request->query('cari', ''));
 
         $riwayat = PelanggaranSiswa::with(['siswa', 'jenis', 'pencatat'])
@@ -45,6 +47,7 @@ class PelanggaranController extends Controller
             ->when($dari, fn ($q) => $q->whereDate('tanggal', '>=', $dari))
             ->when($sampai, fn ($q) => $q->whereDate('tanggal', '<=', $sampai))
             ->when($jenisId, fn ($q) => $q->where('jenis_pelanggaran_id', (int) $jenisId))
+            ->when($status, fn ($q) => $q->where('status_poin', $status))
             ->when($kelasId, fn ($q) => $q->whereIn('siswa_id', $this->kelasService->idSiswaKelasReguler((int) $kelasId, $taId)))
             ->when($cari !== '', fn ($q) => $q->whereHas('siswa', fn ($s) => $s->where('nama', 'like', "%{$cari}%")->orWhere('nis', 'like', "%{$cari}%")))
             ->orderByDesc('tanggal')
@@ -63,6 +66,10 @@ class PelanggaranController extends Controller
             'jenis' => $p->jenis?->nama ?? '-',
             'kategori' => $p->jenis?->kategori,
             'poin' => $p->poin,
+            'status_poin' => $p->status_poin,
+            'urutan_ke' => $p->urutan_ke,
+            'dikonfirmasi' => $p->dikonfirmasi_at ? $p->dikonfirmasi_at->locale('id')->translatedFormat('d M Y H:i') : null,
+            'catatan_konfirmasi' => $p->catatan_konfirmasi,
             'keterangan' => $p->keterangan,
             'pencatat' => $p->pencatat?->nama ?? '-',
         ]);
@@ -95,11 +102,52 @@ class PelanggaranController extends Controller
         return Inertia::render('Tatib/Pelanggaran/Index', [
             'riwayat' => $riwayat,
             'rekap' => $rekap,
-            'filters' => ['dari' => $dari, 'sampai' => $sampai, 'kelas' => $kelasId, 'jenis' => $jenisId, 'cari' => $cari],
+            'filters' => ['dari' => $dari, 'sampai' => $sampai, 'kelas' => $kelasId, 'jenis' => $jenisId, 'status' => $status, 'cari' => $cari],
+            'ambang' => (int) config('santoso.ambang_poin_berulang', 3),
+            'menunggu' => PelanggaranSiswa::where('tahun_ajaran_id', $taId)->where('status_poin', PelanggaranSiswa::POIN_MENUNGGU)->count(),
             'kelasList' => $ta ? $this->kelasService->kelasReguler($ta->id)->map(fn ($k) => ['id' => $k->id, 'nama' => $k->nama_kelas])->values() : [],
             'jenisList' => JenisPelanggaran::orderBy('kode')->get(['id', 'kode', 'nama', 'kategori', 'poin', 'aktif']),
             'tingkatSp' => $tingkat->map(fn ($t) => ['id' => $t->id, 'nama' => $t->nama, 'ambang_poin' => $t->ambang_poin]),
         ]);
+    }
+
+    /** Riwayat pelanggaran siswa terpilih (tahun ajaran aktif), untuk ditampilkan saat mencatat pelanggaran baru. */
+    public function riwayatSiswa(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $ids = collect((array) $request->query('siswa_ids', []))->map(fn ($v) => (int) $v)->filter()->unique()->take(100)->values();
+        $ta = TahunAjaran::aktif();
+
+        if ($ids->isEmpty() || ! $ta) {
+            return response()->json([]);
+        }
+
+        $siswa = Siswa::whereIn('id', $ids)->pluck('nama', 'id');
+        $semua = PelanggaranSiswa::with('jenis')
+            ->where('tahun_ajaran_id', $ta->id)
+            ->whereIn('siswa_id', $ids)
+            ->orderByDesc('tanggal')->orderByDesc('id')
+            ->get()
+            ->groupBy('siswa_id');
+
+        return response()->json($ids->map(function ($id) use ($siswa, $semua) {
+            $baris = $semua->get($id, collect());
+
+            return [
+                'siswa_id' => $id,
+                'nama' => $siswa[$id] ?? '-',
+                'jumlah' => $baris->count(),
+                'per_jenis' => $baris->countBy('jenis_pelanggaran_id'),
+                'riwayat' => $baris->map(fn (PelanggaranSiswa $p) => [
+                    'id' => $p->id,
+                    'tanggal' => $p->tanggal->locale('id')->translatedFormat('d M Y'),
+                    'kode' => $p->jenis?->kode,
+                    'jenis' => $p->jenis?->nama ?? '-',
+                    'poin' => $p->poin,
+                    'status_poin' => $p->status_poin,
+                    'urutan_ke' => $p->urutan_ke,
+                ])->values(),
+            ];
+        })->values());
     }
 
     public function store(Request $request): RedirectResponse
@@ -126,9 +174,17 @@ class PelanggaranController extends Controller
 
         $siswaIds = Siswa::whereIn('id', $validated['siswa_ids'])->where('status', 'aktif')->pluck('id')->all();
 
-        $sebelum = $this->rekap->totalPerSiswa($ta->id, $siswaIds);
+        $ambang = max(1, (int) config('santoso.ambang_poin_berulang', 3));
+        $pembinaan = 0;
+        $menunggu = 0;
 
         foreach ($siswaIds as $siswaId) {
+            // Pelanggaran yang sama ke-N pada tahun ajaran ini. Sebelum ambang: pembinaan (poin belum dihitung).
+            $urutan = PelanggaranSiswa::where('tahun_ajaran_id', $ta->id)->where('siswa_id', $siswaId)
+                ->where('jenis_pelanggaran_id', $jenis->id)->count() + 1;
+            $status = $urutan >= $ambang ? PelanggaranSiswa::POIN_MENUNGGU : PelanggaranSiswa::POIN_PEMBINAAN;
+            $status === PelanggaranSiswa::POIN_MENUNGGU ? $menunggu++ : $pembinaan++;
+
             PelanggaranSiswa::create([
                 'tahun_ajaran_id' => $ta->id,
                 'semester' => $ta->semester_aktif,
@@ -136,33 +192,73 @@ class PelanggaranController extends Controller
                 'jenis_pelanggaran_id' => $jenis->id,
                 'tanggal' => $validated['tanggal'],
                 'poin' => $jenis->poin,
+                'status_poin' => $status,
+                'urutan_ke' => $urutan,
                 'keterangan' => $validated['keterangan'] ?? null,
                 'dicatat_oleh' => auth()->id(),
             ]);
         }
 
-        // Beri tahu tatib bila ada siswa yang baru saja mencapai/melampaui ambang SP.
-        $tingkat = $this->rekap->tingkatSp();
-        $sesudah = $this->rekap->totalPerSiswa($ta->id, $siswaIds);
-        $namaSiswa = Siswa::whereIn('id', $siswaIds)->pluck('nama', 'id');
-        $peringatan = [];
-
-        foreach ($siswaIds as $siswaId) {
-            $levelLama = $this->rekap->levelUntuk((int) ($sebelum[$siswaId] ?? 0), $tingkat);
-            $levelBaru = $this->rekap->levelUntuk((int) ($sesudah[$siswaId] ?? 0), $tingkat);
-
-            if ($levelBaru && $levelBaru->id !== $levelLama?->id) {
-                $peringatan[] = "{$namaSiswa[$siswaId]} mencapai {$levelBaru->nama} ({$sesudah[$siswaId]} poin)";
-            }
-        }
-
         $pesan = count($siswaIds).' pelanggaran dicatat.';
 
-        if ($peringatan) {
-            $pesan .= ' Perhatian: '.implode('; ', $peringatan).'.';
+        if ($pembinaan) {
+            $pesan .= " {$pembinaan} masuk pembinaan (poin belum diterapkan).";
+        }
+
+        if ($menunggu) {
+            $pesan .= " {$menunggu} sudah pelanggaran ke-{$ambang} atau lebih dan menunggu konfirmasi poin dari tatib.";
+            $this->beritahuTatib($menunggu);
         }
 
         return back()->with('success', $pesan);
+    }
+
+    /** Tatib memutuskan: terapkan poin atau tetap pembinaan. */
+    public function konfirmasi(Request $request, PelanggaranSiswa $pelanggaran): RedirectResponse
+    {
+        $validated = $request->validate([
+            'keputusan' => ['required', 'in:terapkan,pembinaan'],
+            'catatan' => ['nullable', 'string', 'max:250'],
+        ]);
+
+        $tingkat = $this->rekap->tingkatSp();
+        $sebelum = (int) ($this->rekap->totalPerSiswa($pelanggaran->tahun_ajaran_id, [$pelanggaran->siswa_id])[$pelanggaran->siswa_id] ?? 0);
+
+        $pelanggaran->update([
+            'status_poin' => $validated['keputusan'] === 'terapkan' ? PelanggaranSiswa::POIN_DITERAPKAN : PelanggaranSiswa::POIN_PEMBINAAN,
+            'dikonfirmasi_oleh' => auth()->id(),
+            'dikonfirmasi_at' => now(),
+            'catatan_konfirmasi' => $validated['catatan'] ?? null,
+        ]);
+
+        if ($validated['keputusan'] === 'pembinaan') {
+            return back()->with('success', 'Poin tidak diterapkan; pelanggaran tetap tercatat sebagai pembinaan.');
+        }
+
+        $sesudah = (int) ($this->rekap->totalPerSiswa($pelanggaran->tahun_ajaran_id, [$pelanggaran->siswa_id])[$pelanggaran->siswa_id] ?? 0);
+        $lama = $this->rekap->levelUntuk($sebelum, $tingkat);
+        $baru = $this->rekap->levelUntuk($sesudah, $tingkat);
+        $pesan = "Poin {$pelanggaran->poin} diterapkan (total {$sesudah}).";
+
+        if ($baru && $baru->id !== $lama?->id) {
+            $pesan .= ' Perhatian: '.($pelanggaran->siswa?->nama ?? 'Siswa')." mencapai {$baru->nama}.";
+        }
+
+        return back()->with('success', $pesan);
+    }
+
+    private function beritahuTatib(int $jumlah): void
+    {
+        try {
+            foreach (\App\Models\User::role('tatib')->get() as $u) {
+                if ($u->id === auth()->id()) {
+                    continue;
+                }
+                \App\BankSoal\Support\Notify::to($u, 'Poin pelanggaran menunggu konfirmasi', "{$jumlah} pelanggaran berulang menunggu keputusan poin dari tatib.", route('tatib.pelanggaran.index', ['status' => 'menunggu']), 'info');
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public function destroy(PelanggaranSiswa $pelanggaran): RedirectResponse

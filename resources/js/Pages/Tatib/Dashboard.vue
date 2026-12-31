@@ -17,6 +17,11 @@ defineProps({
                 <p class="mt-1 text-sm text-neutral-500">Ringkasan tata tertib tahun ajaran aktif.</p>
             </div>
 
+            <Link v-if="stats.poin_menunggu" :href="route('tatib.pelanggaran.index', { status: 'menunggu' })" class="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 hover:bg-amber-100">
+                <span class="flex items-center gap-2"><MaterialIcon name="rule" /> <span><b>{{ stats.poin_menunggu }}</b> pelanggaran berulang menunggu konfirmasi poin dari tatib.</span></span>
+                <span class="shrink-0 font-semibold">Tinjau</span>
+            </Link>
+
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Link :href="route('tatib.kehadiran.index')" class="card group p-5 transition-all hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-card-hover">
                     <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-50 text-orange-600"><MaterialIcon name="how_to_reg" /></div>
