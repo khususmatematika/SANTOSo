@@ -28,7 +28,7 @@ class ImportPenggunaService
         $gagal = [];
         $baris = 0;
 
-        $rolesBolehImport = ['admin', 'guru', 'tatib', 'bk', 'piket', 'kepala_sekolah'];
+        $rolesBolehImport = ['admin', 'admin_kurikulum', 'admin_kesiswaan', 'guru', 'tatib', 'bk', 'piket', 'kepala_sekolah', 'ekstra_bi'];
 
         $reader = new Reader();
         $reader->open($path);

@@ -13,12 +13,13 @@ class JenisPelanggaran extends Model
 
     protected $table = 'jenis_pelanggaran';
 
-    protected $fillable = ['kode', 'nama', 'kategori', 'poin', 'aktif'];
+    protected $fillable = ['kode', 'kelompok', 'no_urut', 'nama', 'kategori', 'poin', 'aktif', 'langsung_dikembalikan'];
 
     protected function casts(): array
     {
         return [
             'aktif' => 'boolean',
+            'langsung_dikembalikan' => 'boolean',
             'poin' => 'integer',
         ];
     }

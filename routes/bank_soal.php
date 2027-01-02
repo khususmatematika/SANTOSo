@@ -43,7 +43,7 @@ Route::middleware('auth')->prefix('notifikasi')->name('notifikasi.')->group(func
     Route::post('/{id}/baca', [NotificationController::class, 'read'])->name('read');
 });
 
-Route::middleware(['auth', 'role:admin|guru|validator_soal', SinkronBankSoal::class, ScopeAcademicPeriod::class])
+Route::middleware(['auth', 'role:admin|admin_kurikulum|guru|validator_soal', SinkronBankSoal::class, ScopeAcademicPeriod::class])
     ->prefix('bank-soal')->name('bs.')->group(function (): void {
         Route::get('/', function (Request $request) {
             // Menu SANTOSO membawa peran yang sedang aktif (admin/guru/validator): halaman awal mengikuti peran itu.

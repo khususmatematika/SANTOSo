@@ -84,7 +84,7 @@ class PerubahanJadwalController extends Controller
         $nama = auth()->user()->nama;
         $mapel = ($jadwal->pembelajaran->mataPelajaran?->nama ?? 'Mapel').' '.($jadwal->pembelajaran->kelas?->nama_kelas ?? '');
 
-        foreach (User::role('admin')->where('status', 'aktif')->get() as $admin) {
+        foreach (User::role(['admin', 'admin_kurikulum'])->where('status', 'aktif')->get() as $admin) {
             Notify::to($admin, 'Pengajuan perubahan jadwal', "{$nama} mengajukan perubahan jadwal {$mapel}.", route('admin.perubahan-jadwal.index'), 'info');
             app(PushService::class)->kirimKeUser($admin->id, 'Pengajuan perubahan jadwal', "{$nama} - {$mapel}", route('admin.perubahan-jadwal.index', [], false), 'jadwal-admin');
         }

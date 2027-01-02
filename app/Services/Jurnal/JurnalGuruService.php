@@ -15,6 +15,11 @@ use Illuminate\Support\Collection;
  */
 class JurnalGuruService
 {
+    private function kegiatan(): KegiatanSekolahService
+    {
+        return app(KegiatanSekolahService::class);
+    }
+
     public function batasHari(): int
     {
         return (int) config('santoso.batas_isi_jurnal_hari');
@@ -46,15 +51,17 @@ class JurnalGuruService
             ->pluck('id', 'jadwal_pelajaran_id');
 
         $awal = today()->subDays($this->batasHari());
+        $kegiatan = $this->kegiatan()->peta($jadwal, $tanggal);
 
         return $jadwal->map(fn (JadwalPelajaran $j) => [
+            'kegiatan' => $kegiatan->get($j->id),
             'jadwal_id' => $j->id,
             'jam' => substr($j->jam_mulai, 0, 5).' - '.substr($j->jam_selesai, 0, 5),
             'mata_pelajaran' => $j->pembelajaran?->mataPelajaran?->nama ?? '-',
             'kelas' => $j->pembelajaran?->kelas?->nama_kelas ?? '-',
             'ruang' => $j->ruang,
-            'terisi' => $terisi->has($j->id),
-            'bisa_diisi' => $tanggal->lte(today()) && $tanggal->gte($awal),
+            'terisi' => $terisi->has($j->id) || $kegiatan->has($j->id),
+            'bisa_diisi' => ! $kegiatan->has($j->id) && $tanggal->lte(today()) && $tanggal->gte($awal),
         ])->values();
     }
 
@@ -82,7 +89,7 @@ class JurnalGuruService
             }
 
             foreach ($jadwalGuru->where('hari', $tgl->dayOfWeekIso) as $j) {
-                if (! $terisi->has($j->id.'|'.$tgl->toDateString())) {
+                if (! $terisi->has($j->id.'|'.$tgl->toDateString()) && ! $this->kegiatan()->untukJadwal($j, $tgl)) {
                     $hasil->push([
                         'jadwal_id' => $j->id,
                         'tanggal' => $tgl->toDateString(),
@@ -116,6 +123,7 @@ class JurnalGuruService
         }
 
         $awal = today()->subDays($this->batasHari());
+        $kegiatanRows = $this->barisKegiatan($guru, $ta, $awalBulan, $pembelajaranId);
 
         return JurnalMengajar::with(['pembelajaran.mataPelajaran', 'pembelajaran.kelas'])
             ->withCount([
@@ -144,6 +152,46 @@ class JurnalGuruService
                 'dispen' => $j->jml_dispen,
                 'bisa_diubah' => $j->jadwal_pelajaran_id !== null && $j->tanggal->gte($awal),
             ])
+            ->concat($kegiatanRows)
+            ->sortBy([['tanggal', 'desc'], ['jam', 'desc']])
             ->values();
+    }
+
+    /** Baris jurnal otomatis untuk jam mengajar yang bertepatan dengan kegiatan sekolah. */
+    public function barisKegiatan(Guru $guru, TahunAjaran $ta, Carbon $awalBulan, ?int $pembelajaranId): Collection
+    {
+        $jadwal = $this->jadwalGuru($guru, $ta)->when($pembelajaranId, fn ($c) => $c->where('pembelajaran_id', $pembelajaranId));
+        $akhir = $awalBulan->copy()->endOfMonth()->min(today());
+        $hasil = collect();
+
+        for ($tgl = $awalBulan->copy(); $tgl->lte($akhir); $tgl->addDay()) {
+            if ($tgl->lt($ta->tanggal_mulai) || $tgl->gt($ta->tanggal_selesai)) {
+                continue;
+            }
+
+            foreach ($jadwal->where('hari', $tgl->dayOfWeekIso) as $j) {
+                $nama = $this->kegiatan()->untukJadwal($j, $tgl);
+
+                if ($nama) {
+                    $hasil->push([
+                        'id' => null,
+                        'jadwal_id' => $j->id,
+                        'tanggal' => $tgl->toDateString(),
+                        'label_tanggal' => $tgl->locale('id')->translatedFormat('d M Y'),
+                        'jam' => substr($j->jam_mulai, 0, 5).'-'.substr($j->jam_selesai, 0, 5),
+                        'mata_pelajaran' => $j->pembelajaran?->mataPelajaran?->nama ?? '-',
+                        'kelas' => $j->pembelajaran?->kelas?->nama_kelas ?? '-',
+                        'materi' => 'Kegiatan sekolah: '.$nama,
+                        'kegiatan' => true,
+                        'hadir' => 0,
+                        'tidak_masuk' => 0,
+                        'dispen' => 0,
+                        'bisa_diubah' => false,
+                    ]);
+                }
+            }
+        }
+
+        return $hasil;
     }
 }

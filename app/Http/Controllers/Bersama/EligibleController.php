@@ -32,14 +32,14 @@ class EligibleController extends Controller
         $level = in_array($level, $akses['levels'], true) ? $level : ($akses['levels'][array_key_last($akses['levels'])]);
 
         $data = $this->svc->eligibleUntuk($request->user(), $level);
-        $admin = $request->user()->hasRole('admin');
+        $admin = $request->user()->bisaKurikulum();
         $data['mapel'] = $admin ? $data['mapel'] : [];
 
         return Inertia::render('Eligible/Index', [
             'levels' => $akses['levels'],
             'level' => $level,
             'data' => $data,
-            'bisaKonfirmasi' => $request->user()->hasAnyRole(['bk', 'admin']),
+            'bisaKonfirmasi' => $request->user()->hasAnyRole(['bk', 'admin', 'admin_kurikulum']),
             'tahunAjaran' => $this->svc->ta(),
         ]);
     }
@@ -47,7 +47,7 @@ class EligibleController extends Controller
     /** BK/admin: siswa ikut atau tidak ikut pemeringkatan (tidak ikut wajib beralasan). */
     public function ikut(Request $request, Siswa $siswa): RedirectResponse
     {
-        abort_unless($request->user()->hasAnyRole(['bk', 'admin']), 403);
+        abort_unless($request->user()->hasAnyRole(['bk', 'admin', 'admin_kurikulum']), 403);
 
         $v = $request->validate([
             'ikut' => ['required', 'boolean'],

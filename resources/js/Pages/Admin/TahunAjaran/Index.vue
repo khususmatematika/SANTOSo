@@ -100,6 +100,13 @@ const tahunAjaranTersaring = computed(() => {
                                     <span class="badge capitalize" :class="statusBadgeClass(ta.status)">{{ ta.status }}</span>
                                 </div>
                                 <p class="mt-1 text-xs text-neutral-500">{{ ta.tanggal_mulai }} s/d {{ ta.tanggal_selesai }}</p>
+                                <div class="mt-1.5 space-y-0.5 text-xs text-neutral-500">
+                                    <p v-for="s in ['ganjil', 'genap']" :key="s" :class="ta.status === 'aktif' && ta.semester_aktif === s ? 'font-semibold text-primary-900' : ''">
+                                        <span class="capitalize">{{ s }}</span>:
+                                        <template v-if="ta[s + '_mulai'] && ta[s + '_selesai']">{{ ta[s + '_mulai'] }} s/d {{ ta[s + '_selesai'] }}</template>
+                                        <template v-else><span class="text-neutral-400">tanggal belum diisi</span></template>
+                                    </p>
+                                </div>
                             </div>
                         </div>
 

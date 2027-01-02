@@ -27,6 +27,7 @@ class LoginRequest extends FormRequest
     public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
+        $this->ensureIpNotRateLimited();
 
         $loginField = filter_var($this->input('email'), FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
 
@@ -39,6 +40,7 @@ class LoginRequest extends FormRequest
             $this->boolean('remember')
         )) {
             RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->ipKey(), 900);
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
@@ -64,6 +66,25 @@ class LoginRequest extends FormRequest
                 'minutes' => ceil($seconds / 60),
             ]),
         ]);
+    }
+
+    /** Batas gagal login per IP (semua akun): 30 kali dalam 15 menit. */
+    public function ensureIpNotRateLimited(): void
+    {
+        if (! RateLimiter::tooManyAttempts($this->ipKey(), 30)) {
+            return;
+        }
+
+        $seconds = RateLimiter::availableIn($this->ipKey());
+
+        throw ValidationException::withMessages([
+            'email' => trans('auth.throttle', ['seconds' => $seconds, 'minutes' => ceil($seconds / 60)]),
+        ]);
+    }
+
+    private function ipKey(): string
+    {
+        return 'login-ip|'.$this->ip();
     }
 
     public function throttleKey(): string

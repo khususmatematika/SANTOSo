@@ -19,8 +19,15 @@ class SiswaController extends Controller
 {
     public function index(): Response
     {
+        $kelas = [];
+        foreach (['X', 'XI', 'XII'] as $l) {
+            foreach (app(\App\Services\Eligible\EligibleService::class)->siswaLevel($l) as $s) {
+                $kelas[$s['id']] = $s['kelas'];
+            }
+        }
+
         return Inertia::render('Admin/Siswa/Index', [
-            'siswas' => Siswa::orderBy('nama')->get(),
+            'siswas' => Siswa::orderBy('nama')->get()->map(fn (Siswa $s) => $s->toArray() + ['kelas' => $kelas[$s->id] ?? null]),
         ]);
     }
 

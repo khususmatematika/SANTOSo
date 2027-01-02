@@ -44,11 +44,14 @@ function statusBadgeClass(status) {
 }
 
 const LABEL_ROLE = {
-    admin: 'Kurikulum (Admin)',
+    admin: 'Admin Utama',
+    admin_kurikulum: 'Admin Kurikulum',
+    admin_kesiswaan: 'Admin Kesiswaan',
     guru: 'Guru',
     tatib: 'Petugas Tatib',
     bk: 'Guru BK',
     piket: 'Piket KBM',
+    ekstra_bi: 'Ekstra dan BI',
     kepala_sekolah: 'Kepala Sekolah',
     siswa: 'Siswa',
     orang_tua: 'Orang Tua',
@@ -58,7 +61,7 @@ function roleLabel(roles) {
     return (roles ?? []).map((r) => LABEL_ROLE[r] ?? r).join(', ') || '-';
 }
 
-const URUTAN_KELOMPOK = ['admin', 'guru', 'siswa', 'tatib', 'bk', 'piket', 'kepala_sekolah', 'orang_tua'];
+const URUTAN_KELOMPOK = ['admin', 'admin_kurikulum', 'admin_kesiswaan', 'guru', 'siswa', 'tatib', 'bk', 'piket', 'ekstra_bi', 'kepala_sekolah', 'orang_tua'];
 
 // Hitung anggota per kelompok peran (pengguna dengan beberapa peran muncul di tiap kelompoknya).
 const kelompok = computed(() => {

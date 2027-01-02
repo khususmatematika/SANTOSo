@@ -29,9 +29,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'beralihAkun' => fn () => $this->beralihAkun($request),
             'adalahAdminUtama' => fn () => (bool) $request->user()?->adalahAdminUtama(),
+            'adalahAdminBankSoal' => fn () => (bool) $request->user()?->adalahAdminBankSoal(),
             'adalahValidatorSoal' => fn () => (bool) $request->user()?->hasRole('validator_soal'),
             'waliKelas' => fn () => $this->waliKelas($request),
-            'aksesEligible' => fn () => $request->user() && $request->user()->hasRole('guru') && ! $request->user()->hasAnyRole(['admin', 'bk', 'kepala_sekolah'])
+            'aksesEligible' => fn () => $request->user() && $request->user()->hasRole('guru') && ! $request->user()->hasAnyRole(['admin', 'admin_kurikulum', 'admin_kesiswaan', 'bk', 'kepala_sekolah'])
                 ? app(\App\Services\Eligible\EligibleService::class)->akses($request->user())['ok']
                 : (bool) $request->user(),
             'aksesGabungan' => fn () => $request->user() && $request->user()->hasRole('guru')

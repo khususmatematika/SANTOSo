@@ -14,7 +14,12 @@ const form = useForm({
     nama: '',
     tanggal_mulai: '',
     tanggal_selesai: '',
+    ganjil_mulai: '',
+    ganjil_selesai: '',
+    genap_mulai: '',
+    genap_selesai: '',
 });
+const KOLOM_SEMESTER = ['ganjil_mulai', 'ganjil_selesai', 'genap_mulai', 'genap_selesai'];
 
 watch(
     () => props.show,
@@ -25,6 +30,7 @@ watch(
                 form.nama = props.editing.nama;
                 form.tanggal_mulai = props.editing.tanggal_mulai;
                 form.tanggal_selesai = props.editing.tanggal_selesai;
+                KOLOM_SEMESTER.forEach((k) => { form[k] = props.editing[k] ?? ''; });
             } else {
                 form.reset();
             }
@@ -80,6 +86,23 @@ function submit() {
                     <p v-if="form.errors.tanggal_selesai" class="mt-1 text-xs text-danger">{{ form.errors.tanggal_selesai }}</p>
                 </div>
                 </div>
+
+                <div v-for="s in [{ k: 'ganjil', n: 'Semester Ganjil' }, { k: 'genap', n: 'Semester Genap' }]" :key="s.k" class="rounded-xl border border-neutral-200 p-3">
+                    <p class="text-sm font-semibold text-neutral-800">{{ s.n }} <span class="text-xs font-normal text-neutral-400">(boleh dikosongkan)</span></p>
+                    <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="block text-xs font-medium text-neutral-600">Mulai</label>
+                            <input v-model="form[s.k + '_mulai']" type="date" class="input-field mt-1" />
+                            <p v-if="form.errors[s.k + '_mulai']" class="mt-1 text-xs text-danger">{{ form.errors[s.k + '_mulai'] }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-neutral-600">Selesai</label>
+                            <input v-model="form[s.k + '_selesai']" type="date" class="input-field mt-1" />
+                            <p v-if="form.errors[s.k + '_selesai']" class="mt-1 text-xs text-danger">{{ form.errors[s.k + '_selesai'] }}</p>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-xs text-neutral-500">Tanggal semester hanya sebagai informasi dan peringatan. Semester aktif tetap diganti manual.</p>
             </div>
 
             <div class="flex justify-end gap-2 border-t border-neutral-100 bg-neutral-50 px-5 py-3">

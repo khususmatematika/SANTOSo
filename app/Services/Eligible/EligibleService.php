@@ -346,7 +346,7 @@ class EligibleService
      */
     public function akses(User $u): array
     {
-        if ($u->hasAnyRole(['admin', 'kepala_sekolah', 'bk'])) {
+        if ($u->hasAnyRole(['admin', 'admin_kurikulum', 'kepala_sekolah', 'bk'])) {
             return ['ok' => true, 'semua' => true, 'levels' => array_keys(self::SMT), 'murid' => null, 'kelas' => []];
         }
 
@@ -494,7 +494,7 @@ class EligibleService
 
         $map = $this->nilaiMap(array_column($pool, 'id'));
 
-        $lihatAgama = $u->hasRole('admin');
+        $lihatAgama = $u->bisaKurikulum();
         if (! $lihatAgama && $u->hasRole('guru')) {
             $guruId = Guru::where('user_id', $u->id)->value('id');
             $lihatAgama = Pembelajaran::with('mataPelajaran')->where('tahun_ajaran_id', $this->ta()->id)->where('guru_id', $guruId)->get()
@@ -571,7 +571,7 @@ class EligibleService
         $x = KelasReguler::where('tahun_ajaran_id', $ta->id)->where('tingkat', '10')->orderBy('nama_kelas')->pluck('nama_kelas', 'id');
 
         // Admin / kepala sekolah: semua kelas X, nilai IPA dan IPS.
-        if ($u->hasAnyRole(['admin', 'kepala_sekolah'])) {
+        if ($u->hasAnyRole(['admin', 'admin_kurikulum', 'kepala_sekolah'])) {
             $semua = [];
             foreach ($x as $id => $nama) {
                 $semua[] = ['mapel' => self::IPA[0], 'kelas_id' => $id, 'kelas' => $nama];

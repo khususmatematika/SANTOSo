@@ -19,13 +19,30 @@ class PanggilanController extends Controller
     {
     }
 
+    /** Sumber panggilan: peran yang boleh memanggil dan labelnya. */
+    private const SUMBER = ['tatib' => 'Tata Tertib', 'bk' => 'BK', 'kesiswaan' => 'Kesiswaan', 'kurikulum' => 'Kurikulum', 'admin' => 'Admin'];
+
+    /** @return list<string> */
+    private function dariPengguna($user): array
+    {
+        $peta = ['tatib' => 'tatib', 'bk' => 'bk', 'admin_kesiswaan' => 'kesiswaan', 'admin_kurikulum' => 'kurikulum', 'admin' => 'admin'];
+        $hasil = [];
+        foreach ($peta as $role => $kode) {
+            if ($user->hasRole($role)) {
+                $hasil[] = $kode;
+            }
+        }
+
+        return $hasil;
+    }
+
     public function index(): Response
     {
         $user = auth()->user();
         $ta = TahunAjaran::aktif();
         $taId = $ta?->id ?? 0;
 
-        $dariOptions = array_values(array_filter(['tatib', 'bk'], fn ($r) => $user->hasRole($r)));
+        $dariOptions = $this->dariPengguna($user);
 
         $petaJumlah = AnggotaKelas::where('kelas_type', 'reguler')
             ->where('tahun_ajaran_id', $taId)
@@ -57,11 +74,12 @@ class PanggilanController extends Controller
             'siswa_ids' => ['required', 'array', 'min:1', 'max:60'],
             'siswa_ids.*' => ['integer'],
             'alasan' => ['nullable', 'string', 'max:255'],
-            'dari' => ['nullable', Rule::in(['tatib', 'bk'])],
+            'dari' => ['nullable', Rule::in(array_keys(self::SUMBER))],
         ]);
 
-        $dari = $validated['dari'] ?? ($user->hasRole('tatib') ? 'tatib' : 'bk');
-        abort_unless($user->hasRole($dari), 403, 'Anda tidak memiliki peran tersebut.');
+        $pilihan = $this->dariPengguna($user);
+        $dari = $validated['dari'] ?? ($pilihan[0] ?? null);
+        abort_unless($dari && in_array($dari, $pilihan, true), 403, 'Anda tidak memiliki peran tersebut.');
 
         $ta = TahunAjaran::aktif();
         abort_unless($ta, 422, 'Belum ada tahun ajaran aktif.');
@@ -74,7 +92,7 @@ class PanggilanController extends Controller
         $baru = array_values(array_diff($dipilih, $sudahAktif));
 
         $push = app(\App\Services\Push\PushService::class);
-        $labelDari = $dari === 'bk' ? 'BK' : 'Tata Tertib';
+        $labelDari = self::SUMBER[$dari];
 
         foreach ($baru as $siswaId) {
             PanggilanSiswa::create([
@@ -104,6 +122,45 @@ class PanggilanController extends Controller
         }
 
         return back()->with('success', $pesan);
+    }
+
+    /** Panggil satu siswa langsung (dari halaman verifikasi kehadiran / konfirmasi ekstra). */
+    public function panggilCepat(Request $request): RedirectResponse
+    {
+        $user = auth()->user();
+        $v = $request->validate(['siswa_id' => ['required', 'integer', 'exists:siswa,id'], 'alasan' => ['nullable', 'string', 'max:255']]);
+
+        $ta = TahunAjaran::aktif();
+        abort_unless($ta, 422, 'Belum ada tahun ajaran aktif.');
+
+        $dari = $this->dariPengguna($user)[0] ?? null;
+        abort_unless($dari, 403);
+        $siswa = \App\Models\Siswa::findOrFail($v['siswa_id']);
+
+        if (PanggilanSiswa::where('status', 'dipanggil')->where('siswa_id', $siswa->id)->exists()) {
+            return back()->with('success', $siswa->nama.' masih berstatus dipanggil.');
+        }
+
+        PanggilanSiswa::create([
+            'tahun_ajaran_id' => $ta->id,
+            'siswa_id' => $siswa->id,
+            'kelas_reguler_id' => AnggotaKelas::where('kelas_type', 'reguler')->where('tahun_ajaran_id', $ta->id)->where('siswa_id', $siswa->id)->value('kelas_id'),
+            'dari' => $dari,
+            'dipanggil_oleh' => $user->id,
+            'alasan' => $v['alasan'] ?? 'Konfirmasi kehadiran',
+            'status' => 'dipanggil',
+            'dipanggil_at' => now(),
+        ]);
+
+        app(\App\Services\Push\PushService::class)->kirimKeUser(
+            $siswa->user_id,
+            'Panggilan dari '.self::SUMBER[$dari],
+            ($v['alasan'] ?? null) ?: 'Anda dipanggil. Silakan menghadap sekarang.',
+            '/dashboard',
+            'panggilan'
+        );
+
+        return back()->with('success', $siswa->nama.' dipanggil.');
     }
 
     public function update(Request $request, PanggilanSiswa $panggilan): RedirectResponse

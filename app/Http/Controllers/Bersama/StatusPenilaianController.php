@@ -90,7 +90,7 @@ class StatusPenilaianController extends Controller
         return Inertia::render('Bersama/StatusPenilaian', [
             'stats' => $stats,
             'gurus' => $gurus,
-            'adalahAdmin' => auth()->user()->hasRole('admin'),
+            'adalahAdmin' => auth()->user()->bisaKurikulum(),
             'rows' => $rows,
             'kelasList' => $kelasReguler->concat($kelasPilihan)->values(),
             'kelasFilter' => $kelasFilter,

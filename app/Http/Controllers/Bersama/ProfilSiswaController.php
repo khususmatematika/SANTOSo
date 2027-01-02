@@ -50,7 +50,7 @@ class ProfilSiswaController extends Controller
 
     public function cari(Request $request): JsonResponse
     {
-        abort_unless($request->user()->hasAnyRole(['bk', 'admin', 'kepala_sekolah']), 403);
+        abort_unless($request->user()->hasAnyRole(['bk', 'admin', 'admin_kurikulum', 'admin_kesiswaan', 'kepala_sekolah']), 403);
 
         $q = trim((string) $request->query('q'));
         if (mb_strlen($q) < 2) {

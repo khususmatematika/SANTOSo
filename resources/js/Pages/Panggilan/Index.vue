@@ -47,7 +47,8 @@ onMounted(() => {
 });
 onBeforeUnmount(() => clearInterval(timer));
 
-const LABEL_DARI = { tatib: 'Tatib', bk: 'BK' };
+const LABEL_DARI = { tatib: 'Tatib', bk: 'BK', kesiswaan: 'Kesiswaan', kurikulum: 'Kurikulum', admin: 'Admin' };
+const LABEL_PILIHAN = { tatib: 'Petugas Tatib', bk: 'Guru BK', kesiswaan: 'Admin Kesiswaan', kurikulum: 'Admin Kurikulum', admin: 'Admin Utama' };
 </script>
 
 <template>
@@ -68,7 +69,7 @@ const LABEL_DARI = { tatib: 'Tatib', bk: 'BK' };
                         <div v-if="dariOptions.length > 1">
                             <label class="block text-sm font-medium text-neutral-700">Memanggil sebagai</label>
                             <select v-model="form.dari" class="mt-1 w-full rounded-md border-neutral-300 text-sm">
-                                <option v-for="d in dariOptions" :key="d" :value="d">{{ d === 'bk' ? 'Guru BK' : 'Petugas Tatib' }}</option>
+                                <option v-for="d in dariOptions" :key="d" :value="d">{{ LABEL_PILIHAN[d] }}</option>
                             </select>
                         </div>
                         <div>

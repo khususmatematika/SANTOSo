@@ -132,7 +132,7 @@ class TugasPenggantiController extends Controller
         if ($request->hasFile('lampiran')) {
             $file = $request->file('lampiran');
             $nama = $file->getClientOriginalName();
-            $path = $file->store('tugas-pengganti', 'public');
+            $path = $file->store('tugas-pengganti', 'local');
         }
 
         $dibuat = 0;
@@ -191,7 +191,7 @@ class TugasPenggantiController extends Controller
 
         // Hapus lampiran bila tidak lagi dipakai tugas lain.
         if ($path && ! TugasPengganti::where('lampiran_path', $path)->exists()) {
-            Storage::disk('public')->delete($path);
+            Storage::disk('local')->delete($path);
         }
 
         // Bila tidak ada tugas lain pada tanggal itu, cabut status berhalangan yang dibuat otomatis.

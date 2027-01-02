@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import { router, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { waLink } from '@/utils/wa';
 import MaterialIcon from '@/Components/UI/MaterialIcon.vue';
 import { labelStatus, kelasStatus, KATEGORI_PELANGGARAN } from '@/utils/kehadiran';
 
@@ -30,7 +31,7 @@ const KARTU = [
 ];
 
 function linkWa(nomor) {
-    return 'https://wa.me/' + nomor;
+    return waLink(nomor);
 }
 </script>
 

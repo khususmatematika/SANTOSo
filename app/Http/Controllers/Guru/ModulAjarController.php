@@ -77,12 +77,12 @@ class ModulAjarController extends Controller
         ]);
 
         $file = $request->file('berkas');
-        $path = $file->store('modul-ajar/'.$ta->id, 'public');
+        $path = $file->store('modul-ajar/'.$ta->id, 'local');
 
         $lama = ModulAjar::where('guru_id', $guru->id)->where('materi_pembelajaran_id', $v['materi_pembelajaran_id'])->first();
 
         if ($lama) {
-            Storage::disk('public')->delete($lama->file_path);
+            Storage::disk('local')->delete($lama->file_path);
         }
 
         ModulAjar::updateOrCreate(
@@ -103,7 +103,7 @@ class ModulAjarController extends Controller
     {
         abort_unless((int) $modul->guru_id === (int) auth()->user()->guru?->id, 403);
 
-        Storage::disk('public')->delete($modul->file_path);
+        Storage::disk('local')->delete($modul->file_path);
         $modul->delete();
 
         return back()->with('success', 'Modul ajar dihapus.');

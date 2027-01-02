@@ -40,6 +40,6 @@ class TugasPengganti extends Model
 
     public function lampiranUrl(): ?string
     {
-        return $this->lampiran_path ? Storage::disk('public')->url($this->lampiran_path) : null;
+        return $this->lampiran_path ? route('berkas.tugas', $this->id, false) : null;
     }
 }

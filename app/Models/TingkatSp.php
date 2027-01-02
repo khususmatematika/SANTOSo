@@ -12,12 +12,13 @@ class TingkatSp extends Model
 
     protected $table = 'tingkat_sp';
 
-    protected $fillable = ['nama', 'ambang_poin', 'tindakan'];
+    protected $fillable = ['nama', 'ambang_poin', 'batas_atas', 'pembina', 'tindakan'];
 
     protected function casts(): array
     {
         return [
             'ambang_poin' => 'integer',
+            'batas_atas' => 'integer',
         ];
     }
 

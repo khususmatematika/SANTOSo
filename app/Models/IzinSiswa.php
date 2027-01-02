@@ -12,7 +12,7 @@ class IzinSiswa extends Model
 
     public const STATUS_TAMU = ['orang_tua' => 'Orang tua', 'wali' => 'Wali siswa', 'keluarga' => 'Keluarga lain', 'siswa' => 'Siswa sendiri', 'lainnya' => 'Lainnya'];
 
-    protected $fillable = ['tahun_ajaran_id', 'nama_tamu', 'status_tamu', 'siswa_id', 'jenis', 'keterangan', 'tanggal_mulai', 'tanggal_selesai', 'dicatat_oleh'];
+    protected $fillable = ['tahun_ajaran_id', 'nama_tamu', 'status_tamu', 'siswa_id', 'jenis', 'keterangan', 'tanggal_mulai', 'tanggal_selesai', 'jam_mulai', 'dicatat_oleh'];
 
     protected function casts(): array
     {

@@ -10,11 +10,24 @@ const props = defineProps({
     langkah: { type: Array, default: () => [] },
     namaPengguna: String,
     hariIni: String,
+    peringatanSemester: { type: Object, default: null },
+    akses: { type: Object, default: () => ({ utama: true, kurikulum: false, kesiswaan: false }) },
 });
 
-const selesai = computed(() => props.langkah.filter((l) => l.status === 'selesai').length);
-const persen = computed(() => (props.langkah.length ? Math.round((selesai.value / props.langkah.length) * 100) : 0));
-const berikutnya = computed(() => props.langkah.find((l) => l.status === 'perlu') ?? null);
+// Siapa boleh melihat apa: u = Admin Utama, k = Kurikulum, s = Kesiswaan (Admin Utama melihat semuanya).
+const boleh = (u) => props.akses.utama || (props.akses.kurikulum && u.includes('k')) || (props.akses.kesiswaan && u.includes('s'));
+const UNTUK_RUTE = {
+    'admin.tahun-ajaran.index': 'u', 'admin.pengguna.index': 'u', 'admin.kop-surat.edit': 'u', 'admin.pengaturan-cetak.edit': 'u',
+    'admin.siswa.index': 'ks', 'ekstra.kelola': 's', 'tatib.aturan-poin.index': 's', 'admin.buku-tatib.index': 's', 'admin.akun-siswa.index': 'ks',
+    'admin.kegiatan.index': 'ks', 'panggilan.index': 'ks', 'profil-siswa.index': 'ks',
+};
+const untukRute = (r) => UNTUK_RUTE[r] ?? 'k';
+
+const langkahTampil = computed(() => props.langkah.filter((l) => boleh(untukRute(l.route))));
+const selesai = computed(() => langkahTampil.value.filter((l) => l.status === 'selesai').length);
+const persen = computed(() => (langkahTampil.value.length ? Math.round((selesai.value / langkahTampil.value.length) * 100) : 0));
+const berikutnya = computed(() => langkahTampil.value.find((l) => l.status === 'perlu') ?? null);
+const lihatKurikulum = computed(() => props.akses.utama || props.akses.kurikulum);
 const persenJurnal = computed(() => (props.stats.jadwal_hari_ini ? Math.min(100, Math.round((props.stats.jurnal_hari_ini / props.stats.jadwal_hari_ini) * 100)) : 0));
 
 // Cincin progres untuk hero
@@ -28,15 +41,20 @@ const GAYA = {
     opsional: { ikon: 'remove', lingkar: 'bg-neutral-100 text-neutral-400', label: 'Opsional', badge: 'bg-neutral-100 text-neutral-500' },
 };
 
-const pantau = [
+const pantauSemua = [
     { label: 'Status Penilaian', route: 'bersama.status-penilaian', icon: 'monitoring', warna: 'bg-blue-50 text-blue-700' },
     { label: 'Monitoring Jurnal', route: 'admin.jurnal.index', icon: 'fact_check', warna: 'bg-emerald-50 text-emerald-700' },
     { label: 'Piket KBM', route: 'piket.dashboard', icon: 'assignment_ind', warna: 'bg-violet-50 text-violet-700' },
     { label: 'Rencana Pembelajaran', route: 'admin.rpp.index', icon: 'folder_open', warna: 'bg-amber-50 text-amber-700' },
     { label: 'Pembinaan Wali Kelas', route: 'bersama.pembinaan-wali', icon: 'diversity_3', warna: 'bg-rose-50 text-rose-700' },
+    { label: 'Kegiatan Sekolah', route: 'admin.kegiatan.index', icon: 'event', warna: 'bg-sky-50 text-sky-700' },
+    { label: 'Panggilan Siswa', route: 'panggilan.index', icon: 'campaign', warna: 'bg-orange-50 text-orange-700' },
+    { label: 'Aturan Poin & SP', route: 'tatib.aturan-poin.index', icon: 'rule', warna: 'bg-red-50 text-red-700' },
+    { label: 'Buku Tata Tertib', route: 'admin.buku-tatib.index', icon: 'menu_book', warna: 'bg-teal-50 text-teal-700' },
 ];
+const pantau = computed(() => pantauSemua.filter((m) => boleh(untukRute(m.route))));
 
-const kelompok = [
+const kelompokSemua = [
     {
         judul: 'Data Master',
         item: [
@@ -44,6 +62,8 @@ const kelompok = [
             { label: 'Guru', route: 'admin.guru.index', icon: 'group' },
             { label: 'Siswa', route: 'admin.siswa.index', icon: 'school' },
             { label: 'Mata Pelajaran', route: 'admin.mata-pelajaran.index', icon: 'menu_book' },
+            { label: 'Ekstra & BI', route: 'ekstra.kelola', icon: 'sports_kabaddi' },
+            { label: 'Akun Siswa & Orang Tua', route: 'admin.akun-siswa.index', icon: 'manage_accounts' },
         ],
     },
     {
@@ -67,6 +87,9 @@ const kelompok = [
         ],
     },
 ];
+const kelompok = computed(() => kelompokSemua
+    .map((k) => ({ ...k, item: k.item.filter((m) => boleh(untukRute(m.route))) }))
+    .filter((k) => k.item.length));
 </script>
 
 <template>
@@ -91,6 +114,10 @@ const kelompok = [
                             </span>
                         </div>
 
+                        <p v-if="peringatanSemester" class="mt-3 inline-flex max-w-xl items-start gap-2 rounded-xl px-3 py-2 text-sm" :class="peringatanSemester.jenis === 'peringatan' ? 'bg-amber-400/90 text-amber-950' : 'bg-white/15 text-white'">
+                            <MaterialIcon :name="peringatanSemester.jenis === 'peringatan' ? 'warning' : 'info'" class="mt-0.5 shrink-0 text-lg" /> {{ peringatanSemester.teks }}
+                        </p>
+
                         <Link
                             v-if="berikutnya"
                             :href="route(berikutnya.route)"
@@ -114,15 +141,15 @@ const kelompok = [
                         </div>
                         <div>
                             <p class="text-sm font-semibold">Kesiapan semester</p>
-                            <p class="text-xs text-white/70">{{ selesai }} dari {{ langkah.length }} langkah selesai</p>
+                            <p class="text-xs text-white/70">{{ selesai }} dari {{ langkahTampil.length }} langkah selesai</p>
                         </div>
                     </div>
                 </div>
             </section>
 
             <!-- Statistik -->
-            <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <div class="card flex items-center gap-4 p-5">
+            <section class="grid grid-cols-2 gap-4" :class="lihatKurikulum ? 'lg:grid-cols-4' : 'lg:grid-cols-2'">
+                <div v-if="lihatKurikulum" class="card flex items-center gap-4 p-5">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><MaterialIcon name="groups" class="text-2xl" /></span>
                     <div><p class="text-2xl font-bold text-neutral-900">{{ stats.total_guru }}</p><p class="text-xs font-medium text-neutral-500">Guru</p></div>
                 </div>
@@ -130,11 +157,11 @@ const kelompok = [
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><MaterialIcon name="school" class="text-2xl" /></span>
                     <div><p class="text-2xl font-bold text-neutral-900">{{ stats.total_siswa }}</p><p class="text-xs font-medium text-neutral-500">Siswa aktif</p></div>
                 </div>
-                <div class="card flex items-center gap-4 p-5">
+                <div v-if="lihatKurikulum" class="card flex items-center gap-4 p-5">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><MaterialIcon name="meeting_room" class="text-2xl" /></span>
                     <div><p class="text-2xl font-bold text-neutral-900">{{ stats.total_kelas }}</p><p class="text-xs font-medium text-neutral-500">Kelas</p></div>
                 </div>
-                <div class="card p-5">
+                <div v-if="lihatKurikulum" class="card p-5">
                     <div class="flex items-center gap-4">
                         <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><MaterialIcon name="edit_calendar" class="text-2xl" /></span>
                         <div>
@@ -159,8 +186,8 @@ const kelompok = [
                     </div>
 
                     <ol class="p-3 md:p-4">
-                        <li v-for="(l, i) in langkah" :key="l.route" class="relative">
-                            <span v-if="i < langkah.length - 1" class="absolute left-[27px] top-12 -bottom-1 w-px bg-neutral-200"></span>
+                        <li v-for="(l, i) in langkahTampil" :key="l.route" class="relative">
+                            <span v-if="i < langkahTampil.length - 1" class="absolute left-[27px] top-12 -bottom-1 w-px bg-neutral-200"></span>
                             <Link
                                 :href="route(l.route)"
                                 class="group relative flex items-start gap-3 rounded-xl p-3 transition-colors hover:bg-primary-50/50"

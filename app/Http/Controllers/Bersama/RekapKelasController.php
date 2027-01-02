@@ -219,7 +219,7 @@ class RekapKelasController extends Controller
 
     private function lihatSemua(Request $request): bool
     {
-        return $request->user()->hasAnyRole(['admin', 'tatib', 'bk', 'kepala_sekolah']);
+        return $request->user()->hasAnyRole(['admin', 'admin_kesiswaan', 'tatib', 'bk', 'kepala_sekolah']);
     }
 
     /** @return Collection<int, KelasReguler> */

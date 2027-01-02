@@ -63,7 +63,7 @@ class PrestasiSiswa extends Model
 
     public function piagamUrl(): string
     {
-        return Storage::disk('public')->url($this->piagam_path);
+        return route('berkas.piagam', $this->id, false);
     }
 
     /** Representasi umum untuk dikirim ke halaman. */

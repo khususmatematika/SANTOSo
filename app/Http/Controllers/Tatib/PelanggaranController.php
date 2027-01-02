@@ -99,7 +99,7 @@ class PelanggaranController extends Controller
             ];
         })->filter()->sortByDesc('total')->values();
 
-        return Inertia::render('Tatib/Pelanggaran/Index', [
+        return Inertia::render('Tatib/Pelanggaran/Index', app(LaporanSiswaController::class)->data($request, $taId) + [
             'riwayat' => $riwayat,
             'rekap' => $rekap,
             'filters' => ['dari' => $dari, 'sampai' => $sampai, 'kelas' => $kelasId, 'jenis' => $jenisId, 'status' => $status, 'cari' => $cari],
@@ -109,6 +109,28 @@ class PelanggaranController extends Controller
             'jenisList' => JenisPelanggaran::orderBy('kode')->get(['id', 'kode', 'nama', 'kategori', 'poin', 'aktif']),
             'tingkatSp' => $tingkat->map(fn ($t) => ['id' => $t->id, 'nama' => $t->nama, 'ambang_poin' => $t->ambang_poin]),
         ]);
+    }
+
+    /** Unduh Excel rekap poin seluruh siswa (tahun ajaran aktif). */
+    public function rekapUnduh(): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $ta = TahunAjaran::aktif();
+        abort_unless($ta, 422, 'Belum ada tahun ajaran aktif.');
+
+        $tingkat = $this->rekap->tingkatSp();
+        $totals = $this->rekap->totalPerSiswa($ta->id);
+        $siswa = Siswa::whereIn('id', $totals->keys())->get()->keyBy('id');
+        $peta = $this->kelasService->petaKelasReguler($totals->keys()->all(), $ta->id);
+        $jumlah = PelanggaranSiswa::where('tahun_ajaran_id', $ta->id)->whereIn('siswa_id', $totals->keys())->selectRaw('siswa_id, COUNT(*) as n')->groupBy('siswa_id')->pluck('n', 'siswa_id');
+
+        $baris = $totals->map(function (int $total, int $id) use ($siswa, $peta, $tingkat, $jumlah) {
+            $s = $siswa->get($id);
+
+            return $s ? [$s->nama, (string) $s->nis, $peta[$id] ?? '-', (int) ($jumlah[$id] ?? 0), $total, $this->rekap->levelUntuk($total, $tingkat)?->nama ?? '-'] : null;
+        })->filter()->sortByDesc(fn ($r) => $r[4])->values();
+
+        return \App\Support\ExcelDaftar::unduh('rekap-poin-siswa.xlsx', 'Rekap Poin Pelanggaran Siswa', 'Tahun ajaran '.$ta->nama,
+            ['Nama', 'NIS', 'Kelas', 'Jumlah Pelanggaran', 'Total Poin', 'Tingkat SP'], $baris, 'Rekap Poin');
     }
 
     /** Riwayat pelanggaran siswa terpilih (tahun ajaran aktif), untuk ditampilkan saat mencatat pelanggaran baru. */
@@ -178,25 +200,11 @@ class PelanggaranController extends Controller
         $pembinaan = 0;
         $menunggu = 0;
 
-        foreach ($siswaIds as $siswaId) {
-            // Pelanggaran yang sama ke-N pada tahun ajaran ini. Sebelum ambang: pembinaan (poin belum dihitung).
-            $urutan = PelanggaranSiswa::where('tahun_ajaran_id', $ta->id)->where('siswa_id', $siswaId)
-                ->where('jenis_pelanggaran_id', $jenis->id)->count() + 1;
-            $status = $urutan >= $ambang ? PelanggaranSiswa::POIN_MENUNGGU : PelanggaranSiswa::POIN_PEMBINAAN;
-            $status === PelanggaranSiswa::POIN_MENUNGGU ? $menunggu++ : $pembinaan++;
+        $layanan = app(\App\Services\Kesiswaan\PelanggaranService::class);
 
-            PelanggaranSiswa::create([
-                'tahun_ajaran_id' => $ta->id,
-                'semester' => $ta->semester_aktif,
-                'siswa_id' => $siswaId,
-                'jenis_pelanggaran_id' => $jenis->id,
-                'tanggal' => $validated['tanggal'],
-                'poin' => $jenis->poin,
-                'status_poin' => $status,
-                'urutan_ke' => $urutan,
-                'keterangan' => $validated['keterangan'] ?? null,
-                'dicatat_oleh' => auth()->id(),
-            ]);
+        foreach ($siswaIds as $siswaId) {
+            $baris = $layanan->catat((int) $siswaId, $jenis, $ta, $validated['tanggal'], $validated['keterangan'] ?? null, auth()->id());
+            $baris->status_poin === PelanggaranSiswa::POIN_MENUNGGU ? $menunggu++ : $pembinaan++;
         }
 
         $pesan = count($siswaIds).' pelanggaran dicatat.';

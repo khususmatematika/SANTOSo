@@ -71,6 +71,11 @@ class PenggunaController extends Controller
     {
         $validated = $request->validated();
 
+        // Akun Admin Utama selalu aktif.
+        if ($pengguna->is_admin_utama) {
+            $validated['status'] = 'aktif';
+        }
+
         DB::transaction(function () use ($validated, $pengguna) {
             $pengguna->update([
                 'username' => $validated['username'],
@@ -94,6 +99,13 @@ class PenggunaController extends Controller
             return back()->withErrors(['pengguna' => 'Tidak dapat menghapus akun sendiri.']);
         }
 
+        if ($pengguna->is_admin_utama || $pengguna->hasRole('admin')) {
+            return back()->withErrors(['pengguna' => 'Akun Admin Utama tidak dapat dihapus.']);
+        }
+
+        activity()->causedBy(auth()->user())->event('hapus_pengguna')
+            ->log('Pengguna '.$pengguna->username.' ('.$pengguna->nama.') dihapus');
+
         $pengguna->delete();
 
         return back()->with('success', 'Pengguna berhasil dihapus.');
@@ -106,8 +118,8 @@ class PenggunaController extends Controller
             $writer->openToFile('php://output');
 
             $writer->addRow(Row::fromValues(['username', 'nama', 'email', 'password', 'role', 'status', 'kode_guru']));
-            $writer->addRow(Row::fromValues(['budi123', 'Budi Santoso', 'budi@sekolah.sch.id', 'password123', 'guru', 'aktif', 2]));
-            $writer->addRow(Row::fromValues(['siti123', 'Siti Aminah', 'siti@sekolah.sch.id', 'password123', 'guru,tatib', 'aktif', 3]));
+            $writer->addRow(Row::fromValues(['budi123', 'Budi Santoso', 'budi@sekolah.sch.id', 'GantiSaya2027', 'guru', 'aktif', 2]));
+            $writer->addRow(Row::fromValues(['siti123', 'Siti Aminah', 'siti@sekolah.sch.id', 'GantiSaya2027', 'guru,tatib', 'aktif', 3]));
 
             $writer->close();
         }, 'template_import_pengguna.xlsx', [
@@ -130,9 +142,22 @@ class PenggunaController extends Controller
     private function sinkronkanRoleDanRelasi(User $user, array $validated): void
     {
         $roles = array_values($validated['roles']);
+
+        // Admin Utama tidak boleh kehilangan perannya.
+        if ($user->is_admin_utama && ! in_array('admin', $roles, true)) {
+            $roles[] = 'admin';
+        }
+
+        $lama = $user->roles->pluck('name')->sort()->values()->all();
         $siswaIds = array_values(array_unique(array_map('intval', $validated['siswa_ids'] ?? [])));
 
         $user->syncRoles($roles);
+
+        $baru = collect($roles)->sort()->values()->all();
+        if ($lama !== $baru) {
+            activity()->causedBy(auth()->user())->performedOn($user)->event('ubah_role')
+                ->log('Role '.$user->username.' diubah dari ['.implode(', ', $lama).'] menjadi ['.implode(', ', $baru).']');
+        }
 
         if (in_array('guru', $roles, true)) {
             // NIP selalu mengikuti username (angka = NIP, nama = kosong).

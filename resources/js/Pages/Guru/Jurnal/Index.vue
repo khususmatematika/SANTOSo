@@ -82,10 +82,12 @@ const urlIsi = (jadwalId, tanggal) => route('guru.jurnal.form', { jadwal: jadwal
                             <p class="text-lg font-bold leading-tight text-neutral-900">{{ j.kelas }}</p>
                             <p class="text-sm text-neutral-500">{{ j.jam }} &middot; {{ j.mata_pelajaran }}<template v-if="j.ruang"> &middot; {{ j.ruang }}</template></p>
                         </div>
-                        <span v-if="j.terisi" class="badge hidden bg-green-50 text-success sm:inline-flex">Sudah diisi</span>
+                        <span v-if="j.kegiatan" class="badge max-w-[45%] shrink bg-amber-100 text-amber-800">Kegiatan: {{ j.kegiatan }}</span>
+                        <span v-else-if="j.terisi" class="badge hidden bg-green-50 text-success sm:inline-flex">Sudah diisi</span>
                         <Link v-if="j.bisa_diisi" :href="urlIsi(j.jadwal_id, tanggal)" class="btn-action shrink-0">
                             {{ j.terisi ? 'Ubah Jurnal' : 'Isi Jurnal' }} <MaterialIcon name="arrow_right_alt" class="text-base" />
                         </Link>
+                        <span v-else-if="j.kegiatan" class="shrink-0 text-xs text-amber-700">Tidak perlu diisi</span>
                         <span v-else class="shrink-0 text-xs text-neutral-400">Di luar batas isi</span>
                     </div>
                 </div>
@@ -119,14 +121,15 @@ const urlIsi = (jadwalId, tanggal) => route('guru.jurnal.form', { jadwal: jadwal
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-neutral-100">
-                            <tr v-for="r in rekap" :key="r.id" class="hover:bg-neutral-50">
+                            <tr v-for="r in rekap" :key="r.id ?? `k${r.jadwal_id}-${r.tanggal}`" class="hover:bg-neutral-50" :class="r.kegiatan ? 'bg-amber-50/50' : ''">
                                 <td class="whitespace-nowrap px-4 py-3 text-neutral-700">{{ r.label_tanggal }}<span class="block text-xs text-neutral-400">{{ r.jam }}</span></td>
                                 <td class="px-4 py-3 font-semibold text-neutral-900">{{ r.kelas }}<span class="block text-xs font-normal text-neutral-400">{{ r.mata_pelajaran }}</span></td>
                                 <td class="max-w-md px-4 py-3 text-neutral-700"><span class="line-clamp-2">{{ r.materi }}</span></td>
                                 <td class="whitespace-nowrap px-4 py-3 text-center">
-                                    <span class="font-semibold text-green-700">{{ r.hadir }}</span> /
+                                    <span v-if="r.kegiatan" class="badge bg-amber-100 text-amber-800">Kegiatan</span>
+                                    <template v-else><span class="font-semibold text-green-700">{{ r.hadir }}</span> /
                                     <span class="font-semibold text-orange-600">{{ r.tidak_masuk }}</span> /
-                                    <span class="font-semibold text-blue-700">{{ r.dispen }}</span>
+                                    <span class="font-semibold text-blue-700">{{ r.dispen }}</span></template>
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <Link v-if="r.bisa_diubah" :href="urlIsi(r.jadwal_id, r.tanggal)" class="btn-icon btn-icon-edit" title="Ubah jurnal"><MaterialIcon name="edit" class="text-lg" /></Link>
@@ -141,7 +144,7 @@ const urlIsi = (jadwalId, tanggal) => route('guru.jurnal.form', { jadwal: jadwal
 
                 <div class="mt-4 space-y-3 md:hidden">
                     <p v-if="!rekap.length" class="py-8 text-center text-sm text-neutral-400">Belum ada jurnal pada filter ini.</p>
-                    <div v-for="r in rekap" :key="r.id" class="rounded-xl border border-neutral-200 p-3">
+                    <div v-for="r in rekap" :key="r.id ?? `k${r.jadwal_id}-${r.tanggal}`" class="rounded-xl border p-3" :class="r.kegiatan ? 'border-amber-200 bg-amber-50/50' : 'border-neutral-200'">
                         <div class="flex items-start justify-between gap-2">
                             <div>
                                 <p class="text-xs text-neutral-500">{{ r.label_tanggal }} &middot; {{ r.jam }}</p>
@@ -150,7 +153,7 @@ const urlIsi = (jadwalId, tanggal) => route('guru.jurnal.form', { jadwal: jadwal
                             <Link v-if="r.bisa_diubah" :href="urlIsi(r.jadwal_id, r.tanggal)" class="btn-icon btn-icon-edit" title="Ubah jurnal"><MaterialIcon name="edit" class="text-lg" /></Link>
                         </div>
                         <p class="mt-2 text-sm text-neutral-700">{{ r.materi }}</p>
-                        <p class="mt-2 text-xs text-neutral-500">Hadir <b class="text-green-700">{{ r.hadir }}</b> &middot; Tidak masuk <b class="text-orange-600">{{ r.tidak_masuk }}</b> &middot; Dispen <b class="text-blue-700">{{ r.dispen }}</b></p>
+                        <p v-if="!r.kegiatan" class="mt-2 text-xs text-neutral-500">Hadir <b class="text-green-700">{{ r.hadir }}</b> &middot; Tidak masuk <b class="text-orange-600">{{ r.tidak_masuk }}</b> &middot; Dispen <b class="text-blue-700">{{ r.dispen }}</b></p>
                     </div>
                 </div>
             </section>

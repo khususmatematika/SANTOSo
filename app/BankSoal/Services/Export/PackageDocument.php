@@ -24,7 +24,7 @@ use App\BankSoal\Support\Settings;
 final class PackageDocument
 {
     /** Naikkan bila tata letak dokumen berubah agar naskah final lama dibuat ulang. */
-    public const LAYOUT_VERSION = 9;
+    public const LAYOUT_VERSION = 10;
 
     /** Sidik format dokumen saat ini: format Admin, nama sekolah, logo kop, dan versi tata letak. */
     public static function fingerprint(): string
@@ -90,10 +90,10 @@ final class PackageDocument
         if ($final && $format['show_blueprint']) {
             if ($lead) {
                 $doc->pageBreak();
-            } else {
-                KopHeader::apply($doc, $format);
-                $lead = true;
             }
+
+            KopHeader::apply($doc, $format);
+            $lead = true;
 
             $doc->paragraph(mb_strtoupper('KISI-KISI SOAL '.$package->assessmentPeriod->name), ['bold' => true, 'align' => 'center', 'after' => 160]);
             $doc->table([
@@ -181,7 +181,9 @@ final class PackageDocument
         }
 
         if ($final && $format['show_key_sheet']) {
-            $doc->pageBreak()->paragraph('LEMBAR KUNCI JAWABAN & PEDOMAN PENSKORAN', ['bold' => true, 'align' => 'center', 'after' => 200]);
+            $doc->pageBreak();
+            KopHeader::apply($doc, $format);
+            $doc->paragraph('LEMBAR KUNCI JAWABAN & PEDOMAN PENSKORAN', ['bold' => true, 'align' => 'center', 'after' => 200]);
             $doc->table(
                 array_merge([['No', 'Kunci / Pedoman penskoran', 'Bobot']], $items->map(fn (QuestionItem $i): array => [
                     (string) $i->number,

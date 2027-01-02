@@ -28,8 +28,12 @@ final class ActiveRole
         $keys = [];
 
         foreach (RoleName::priority() as $role) {
-            // Peran admin Bank Soal hanya untuk admin utama; admin lain memakai menu sebagai guru.
-            if ($role === RoleName::Admin && ! $user->adalahAdminUtama()) {
+            // Peran admin Bank Soal: Admin Utama dan Admin Kurikulum.
+            if ($role === RoleName::Admin) {
+                if ($user->adalahAdminBankSoal()) {
+                    $keys[] = $role->key();
+                }
+
                 continue;
             }
 

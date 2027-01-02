@@ -271,7 +271,7 @@ class EligiblePrestasiService
         }
 
         return [
-            'siswa' => ['id' => $s->id, 'nama' => $s->nama, 'nis' => (string) $s->nis, 'nisn' => (string) $s->nisn, 'agama' => (string) $s->agama, 'jenis_kelamin' => $s->jenis_kelamin, 'kelas' => $kelas, 'level' => $level],
+            'siswa' => ['id' => $s->id, 'nama' => $s->nama, 'nis' => (string) $s->nis, 'nisn' => (string) $s->nisn, 'agama' => (string) $s->agama, 'jenis_kelamin' => $s->jenis_kelamin, 'no_whatsapp' => $s->no_whatsapp, 'kelas' => $kelas, 'level' => $level],
             'maks' => max($maks, 1),
             'mapel' => array_map(fn ($m, $d) => ['nama' => $m, 'd' => (object) $d, 'j' => (object) ($jenjang[$m] ?? [])], array_keys($perMapel), $perMapel),
             'rata' => $rata,

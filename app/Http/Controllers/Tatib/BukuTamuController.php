@@ -76,6 +76,50 @@ class BukuTamuController extends Controller
         ]);
     }
 
+    /** Seluruh data (sesuai filter) untuk dicetak. */
+    public function cetak(Request $request): JsonResponse|\Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $request->validate(['dari' => ['nullable', 'date_format:Y-m-d'], 'sampai' => ['nullable', 'date_format:Y-m-d'], 'jenis' => ['nullable', 'in:sakit,izin']]);
+        $taId = TahunAjaran::aktif()?->id ?? 0;
+        $dari = $request->query('dari', today()->subDays(13)->toDateString());
+        $sampai = $request->query('sampai', today()->toDateString());
+        $cari = trim((string) $request->query('cari', ''));
+
+        $rows = IzinSiswa::with(['siswa', 'pencatat'])->where('tahun_ajaran_id', $taId)
+            ->whereDate('created_at', '>=', $dari)->whereDate('created_at', '<=', $sampai)
+            ->when($request->query('jenis'), fn ($q, $j) => $q->where('jenis', $j))
+            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w->where('nama_tamu', 'like', "%{$cari}%")
+                ->orWhereHas('siswa', fn ($s) => $s->where('nama', 'like', "%{$cari}%")->orWhere('nis', 'like', "%{$cari}%"))))
+            ->orderBy('id')->limit(1000)->get();
+        $peta = $this->kelasService->petaKelasReguler($rows->pluck('siswa_id')->unique()->all(), $taId);
+
+        $periode = \Carbon\Carbon::parse($dari)->locale('id')->translatedFormat('d M Y').' s.d. '.\Carbon\Carbon::parse($sampai)->locale('id')->translatedFormat('d M Y');
+
+        if ($request->query('format') === 'xlsx') {
+            return \App\Support\ExcelDaftar::unduh('buku-tamu-perizinan-'.$dari.'_'.$sampai.'.xlsx', 'Buku Tamu Perizinan Siswa', 'Periode '.$periode,
+                ['Waktu Kunjungan', 'Nama Tamu', 'Status Tamu', 'Nama Siswa', 'Kelas', 'Status', 'Tanggal Izin', 'Keterangan', 'Petugas'],
+                $rows->map(fn (IzinSiswa $i) => [
+                    $i->created_at->format('d-m-Y H:i'), $i->nama_tamu, IzinSiswa::STATUS_TAMU[$i->status_tamu] ?? $i->status_tamu,
+                    $i->siswa?->nama ?? '-', $peta[$i->siswa_id] ?? '-', $i->jenis === 'sakit' ? 'Sakit' : 'Izin',
+                    $i->tanggal_mulai->format('d-m-Y').($i->tanggal_mulai->equalTo($i->tanggal_selesai) ? '' : ' s.d. '.$i->tanggal_selesai->format('d-m-Y')),
+                    $i->keterangan ?? '', $i->pencatat?->nama ?? '-',
+                ]), 'Buku Tamu Perizinan');
+        }
+
+        return response()->json([
+            'periode' => $periode,
+            'baris' => $rows->map(fn (IzinSiswa $i) => [
+                'waktu' => $i->created_at->locale('id')->translatedFormat('d M Y H:i'),
+                'tamu' => $i->nama_tamu.' ('.(IzinSiswa::STATUS_TAMU[$i->status_tamu] ?? $i->status_tamu).')',
+                'siswa' => ($i->siswa?->nama ?? '-').' / '.($peta[$i->siswa_id] ?? '-'),
+                'jenis' => $i->jenis === 'sakit' ? 'Sakit' : 'Izin',
+                'tanggal' => $i->tanggal_mulai->locale('id')->translatedFormat('d M Y').($i->tanggal_mulai->equalTo($i->tanggal_selesai) ? '' : ' s.d. '.$i->tanggal_selesai->locale('id')->translatedFormat('d M Y')),
+                'keterangan' => $i->keterangan ?? '-',
+                'petugas' => $i->pencatat?->nama ?? '-',
+            ])->values(),
+        ]);
+    }
+
     /** Pencarian siswa aktif untuk formulir (nama atau NIS). */
     public function cariSiswa(Request $request): JsonResponse
     {

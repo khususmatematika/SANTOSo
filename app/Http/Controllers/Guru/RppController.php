@@ -74,7 +74,7 @@ class RppController extends Controller
         ]);
 
         $file = $request->file('berkas');
-        $path = $file->store('rpp/'.$ta->id, 'public');
+        $path = $file->store('rpp/'.$ta->id, 'local');
 
         Rpp::create([
             'tahun_ajaran_id' => $ta->id,
@@ -96,7 +96,7 @@ class RppController extends Controller
     {
         abort_unless($rpp->guru_id === auth()->user()->guru?->id, 403);
 
-        Storage::disk('public')->delete($rpp->file_path);
+        Storage::disk('local')->delete($rpp->file_path);
         $rpp->delete();
 
         return back()->with('success', 'Rencana pembelajaran dihapus.');

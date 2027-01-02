@@ -33,24 +33,54 @@ function toggleCollapse() {
 }
 
 const panggilanMenu = { label: 'Panggilan Siswa', route: 'panggilan.index', icon: 'campaign' };
+const tamuMenu = { label: 'Tamu Saya', route: 'tamu-saya.index', icon: 'badge' };
 
 const roleMenus = {
     // Pengaturan data (pengguna, siswa, kelas, jadwal, kop, dll.) diakses dari Dashboard Admin agar menu tetap ringkas.
     admin: [
         { label: 'Dashboard & Pengaturan', route: 'admin.dashboard', icon: 'dashboard' },
         { label: 'Piket KBM', route: 'piket.dashboard', icon: 'assignment_ind' },
+        { label: 'Kegiatan', route: 'admin.kegiatan.index', icon: 'event' },
+        { label: 'Buku Tata Tertib', route: 'admin.buku-tatib.index', icon: 'menu_book' },
+        { label: 'Aturan Poin & SP', route: 'tatib.aturan-poin.index', icon: 'rule' },
         { label: 'Monitoring Jurnal', route: 'admin.jurnal.index', icon: 'fact_check' },
         { label: 'Rekap Kehadiran Guru', route: 'admin.rekap-kehadiran-guru.index', icon: 'how_to_reg' },
         { label: 'Status Penilaian', route: 'bersama.status-penilaian', icon: 'bar_chart' },
         { label: 'Rencana Pembelajaran', route: 'admin.rpp.index', icon: 'folder_open' },
         { label: 'Eligible', route: 'eligible.index', icon: 'workspace_premium', rute: ['eligible-prestasi.*', 'nilai-lama.index', 'admin.nilai-lama.*'] },
-        { label: 'Profil Siswa', route: 'profil-siswa.index', icon: 'person_search' },
+        { label: 'Data & Profil Siswa', route: 'admin.siswa.index', icon: 'school', rute: ['admin.siswa.*', 'admin.akun-siswa.*', 'profil-siswa.*'] },
         { label: 'Mapel Gabungan', route: 'gabungan.index', icon: 'merge_type' },
-        { label: 'Bank Soal', route: 'bs.admin.dashboard', icon: 'quiz', rute: ['bs.admin.*', 'bs.guide'], syarat: 'adminUtama' },
+        { label: 'Bank Soal', route: 'bs.admin.dashboard', icon: 'quiz', rute: ['bs.admin.*', 'bs.guide'], syarat: 'adminBankSoal' },
+        { label: 'Cetak Rapor & Leger', route: 'admin.cetak.index', icon: 'print' },
+        { label: 'Notifikasi Guru', route: 'admin.notifikasi.index', icon: 'notifications' },
+        { label: 'Kelola Ekstra & BI', route: 'ekstra.kelola', icon: 'sports_kabaddi', rute: ['ekstra.kelola', 'ekstra.anggota'] },
+        panggilanMenu,
+        { label: 'Audit Trail', route: 'admin.audit-trail.index', icon: 'verified_user' },
+    ],
+    admin_kurikulum: [
+        { label: 'Dashboard & Pengaturan', route: 'admin.dashboard', icon: 'dashboard' },
+        { label: 'Piket KBM', route: 'piket.dashboard', icon: 'assignment_ind' },
+        { label: 'Kegiatan', route: 'admin.kegiatan.index', icon: 'event' },
+        { label: 'Monitoring Jurnal', route: 'admin.jurnal.index', icon: 'fact_check' },
+        { label: 'Rekap Kehadiran Guru', route: 'admin.rekap-kehadiran-guru.index', icon: 'how_to_reg' },
+        { label: 'Status Penilaian', route: 'bersama.status-penilaian', icon: 'bar_chart' },
+        { label: 'Rencana Pembelajaran', route: 'admin.rpp.index', icon: 'folder_open' },
+        { label: 'Eligible', route: 'eligible.index', icon: 'workspace_premium', rute: ['eligible-prestasi.*', 'nilai-lama.index', 'admin.nilai-lama.*'] },
+        { label: 'Data & Profil Siswa', route: 'admin.siswa.index', icon: 'school', rute: ['admin.siswa.*', 'admin.akun-siswa.*', 'profil-siswa.*'] },
+        { label: 'Mapel Gabungan', route: 'gabungan.index', icon: 'merge_type' },
+        { label: 'Bank Soal', route: 'bs.admin.dashboard', icon: 'quiz', rute: ['bs.admin.*', 'bs.guide'], syarat: 'adminBankSoal' },
         { label: 'Cetak Rapor & Leger', route: 'admin.cetak.index', icon: 'print' },
         { label: 'Notifikasi Guru', route: 'admin.notifikasi.index', icon: 'notifications' },
         panggilanMenu,
-        { label: 'Audit Trail', route: 'admin.audit-trail.index', icon: 'verified_user' },
+    ],
+    admin_kesiswaan: [
+        { label: 'Dashboard & Pengaturan', route: 'admin.dashboard', icon: 'dashboard' },
+        { label: 'Kegiatan', route: 'admin.kegiatan.index', icon: 'event' },
+        { label: 'Aturan Poin & SP', route: 'tatib.aturan-poin.index', icon: 'rule' },
+        { label: 'Buku Tata Tertib', route: 'admin.buku-tatib.index', icon: 'menu_book' },
+        { label: 'Kelola Ekstra & BI', route: 'ekstra.kelola', icon: 'sports_kabaddi', rute: ['ekstra.kelola', 'ekstra.anggota'] },
+        { label: 'Data & Profil Siswa', route: 'admin.siswa.index', icon: 'school', rute: ['admin.siswa.*', 'admin.akun-siswa.*', 'profil-siswa.*'] },
+        panggilanMenu,
     ],
     guru: [
         { label: 'Dashboard', route: 'guru.dashboard', icon: 'dashboard' },
@@ -71,20 +101,28 @@ const roleMenus = {
         { label: 'Verifikasi Prestasi', route: 'guru.prestasi.index', icon: 'emoji_events', syarat: 'waliKelas' },
         { label: 'Profil Siswa', route: 'profil-siswa.index', icon: 'person_search', syarat: 'waliKelas' },
         panggilanMenu,
+        tamuMenu,
     ],
     tatib: [
         { label: 'Dashboard Kesiswaan', route: 'tatib.dashboard', icon: 'shield_person' },
         { label: 'Verifikasi Kehadiran', route: 'tatib.kehadiran.index', icon: 'how_to_reg' },
         { label: 'Buku Tamu Izin', route: 'buku-tamu.index', icon: 'menu_book' },
+        { label: 'Siswa Terlambat', route: 'terlambat.index', icon: 'alarm' },
+        { label: 'Siswa Dijemput', route: 'penjemputan.index', icon: 'directions_car' },
         { label: 'Catat Pelanggaran', route: 'tatib.pelanggaran.index', icon: 'gavel' },
         { label: 'Prestasi Siswa', route: 'tatib.prestasi.index', icon: 'emoji_events' },
         { label: 'Rekap Kelas', route: 'rekap.kelas', icon: 'summarize' },
+        { label: 'Konfirmasi Ekstra & BI', route: 'tatib.ekstra.index', icon: 'sports_kabaddi' },
         { label: 'Aturan Poin & SP', route: 'tatib.aturan-poin.index', icon: 'rule' },
         panggilanMenu,
     ],
+    ekstra_bi: [
+        { label: 'Kegiatan Saya', route: 'ekstra.index', icon: 'sports_kabaddi', rute: ['ekstra.index', 'ekstra.show'] },
+    ],
     piket: [
         { label: 'Piket KBM', route: 'piket.dashboard', icon: 'assignment_ind' },
-        { label: 'Buku Tamu Izin', route: 'buku-tamu.index', icon: 'menu_book' },
+        { label: 'Siswa Dijemput', route: 'penjemputan.index', icon: 'directions_car' },
+        { label: 'Buku Tamu', route: 'tamu.index', icon: 'menu_book' },
     ],
     bk: [
         { label: 'Dashboard BK', route: 'bk.dashboard', icon: 'psychology' },
@@ -92,6 +130,7 @@ const roleMenus = {
         { label: 'Pembinaan Wali Kelas', route: 'bersama.pembinaan-wali', icon: 'diversity_3' },
         { label: 'Rekap Kelas', route: 'rekap.kelas', icon: 'summarize' },
         panggilanMenu,
+        tamuMenu,
         { label: 'Status Penilaian', route: 'bersama.status-penilaian', icon: 'bar_chart' },
         { label: 'Eligible', route: 'eligible.index', icon: 'workspace_premium', rute: ['eligible-prestasi.*', 'nilai-lama.index', 'admin.nilai-lama.*'] },
         { label: 'Profil Siswa', route: 'profil-siswa.index', icon: 'person_search' },
@@ -102,6 +141,7 @@ const roleMenus = {
         { label: 'Eligible', route: 'eligible.index', icon: 'workspace_premium', rute: ['eligible-prestasi.*', 'nilai-lama.index', 'admin.nilai-lama.*'] },
         { label: 'Profil Siswa', route: 'profil-siswa.index', icon: 'person_search' },
         panggilanMenu,
+        tamuMenu,
     ],
     validator_soal: [
         { label: 'Telaah Soal', route: 'bs.validator.dashboard', icon: 'rule', rute: ['bs.validator.*', 'bs.guide'] },
@@ -112,6 +152,7 @@ const roleMenus = {
         { label: 'Tugas', route: 'portal.tugas', icon: 'assignment' },
         { label: 'LKPD', route: 'portal.modul-ajar', icon: 'auto_stories' },
         { label: 'Pelanggaran', route: 'portal.pelanggaran', icon: 'gavel' },
+        { label: 'Buku Tata Tertib', route: 'portal.aturan', icon: 'menu_book' },
         { label: 'Prestasi', route: 'portal.prestasi', icon: 'emoji_events' },
         { label: 'Nilai', route: 'portal.nilai', icon: 'grade' },
     ],
@@ -121,13 +162,14 @@ const roleMenus = {
         { label: 'Tugas', route: 'portal.tugas', icon: 'assignment' },
         { label: 'LKPD', route: 'portal.modul-ajar', icon: 'auto_stories' },
         { label: 'Pelanggaran', route: 'portal.pelanggaran', icon: 'gavel' },
+        { label: 'Buku Tata Tertib', route: 'portal.aturan', icon: 'menu_book' },
         { label: 'Prestasi', route: 'portal.prestasi', icon: 'emoji_events' },
         { label: 'Nilai', route: 'portal.nilai', icon: 'grade' },
     ],
 };
 
 // Guru didahulukan: akun guru + peran lain tampil sebagai guru secara default.
-const urutanRole = ['guru', 'admin', 'tatib', 'bk', 'piket', 'kepala_sekolah', 'validator_soal', 'siswa', 'orang_tua'];
+const urutanRole = ['guru', 'admin', 'admin_kurikulum', 'admin_kesiswaan', 'tatib', 'bk', 'piket', 'ekstra_bi', 'kepala_sekolah', 'validator_soal', 'siswa', 'orang_tua'];
 
 // Menu dibedakan per role. Pengguna dengan beberapa role (mis. guru + tatib) memakai pengalih role:
 // hanya menu role yang aktif yang ditampilkan.
@@ -143,10 +185,13 @@ const roleAktif = ref(null);
 
 const roleIkon = {
     admin: 'admin_panel_settings',
+    admin_kurikulum: 'calendar_view_week',
+    admin_kesiswaan: 'diversity_1',
     guru: 'co_present',
     tatib: 'shield_person',
     bk: 'psychology',
     piket: 'assignment_ind',
+    ekstra_bi: 'sports_kabaddi',
     kepala_sekolah: 'workspace_premium',
     validator_soal: 'quiz',
     siswa: 'backpack',
@@ -155,7 +200,7 @@ const roleIkon = {
 
 function menuRole(r) {
     return (roleMenus[r] ?? []).filter(
-        (item) => !(item.syarat === 'waliKelas' && !page.props.waliKelas) && !(item.syarat === 'adminUtama' && !page.props.adalahAdminUtama) && !(item.syarat === 'eligible' && !page.props.aksesEligible) && !(item.syarat === 'gabungan' && !page.props.aksesGabungan) && !(item.syarat === 'validatorSoal' && !page.props.adalahValidatorSoal)
+        (item) => !(item.syarat === 'waliKelas' && !page.props.waliKelas) && !(item.syarat === 'adminBankSoal' && !page.props.adalahAdminBankSoal) && !(item.syarat === 'adminUtama' && !page.props.adalahAdminUtama) && !(item.syarat === 'eligible' && !page.props.aksesEligible) && !(item.syarat === 'gabungan' && !page.props.aksesGabungan) && !(item.syarat === 'validatorSoal' && !page.props.adalahValidatorSoal)
     );
 }
 
@@ -208,11 +253,14 @@ const menuLainnya = computed(() => menuItems.value.length > 5);
 const lainnyaAktif = computed(() => menuLainnya.value && !menuBawah.value.some((m) => aktif(m)) && menuItems.value.some((m) => aktif(m)));
 
 const roleLabels = {
-    admin: 'Kurikulum (Admin)',
+    admin: 'Admin Utama',
+    admin_kurikulum: 'Admin Kurikulum',
+    admin_kesiswaan: 'Admin Kesiswaan',
     guru: 'Guru',
     tatib: 'Petugas Tatib',
     bk: 'Guru BK',
     piket: 'Piket KBM',
+    ekstra_bi: 'Ekstra dan BI',
     kepala_sekolah: 'Kepala Sekolah',
     validator_soal: 'Validator Soal',
     siswa: 'Siswa',

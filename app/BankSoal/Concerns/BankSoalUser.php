@@ -40,7 +40,7 @@ trait BankSoalUser
 
     public function isAdmin(): bool
     {
-        return $this->hasRole(RoleName::Admin->value) && $this->adalahAdminUtama();
+        return $this->adalahAdminBankSoal();
     }
 
     public function isValidator(): bool

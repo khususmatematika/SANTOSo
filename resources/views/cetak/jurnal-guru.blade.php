@@ -54,7 +54,7 @@
                         <td class="c">{{ $r['tanggal'] }}</td>
                         <td>{{ $r['materi'] }}</td>
                         <td>{{ $r['kegiatan'] }}</td>
-                        <td>{{ $r['absen'] }}</td>
+                        <td>{!! nl2br(e($r['absen'])) !!}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -71,7 +71,7 @@
                             <td class="c" style="width:72px;">{{ $r['tanggal'] }}</td>
                             <td style="width:120px;">{{ $r['materi'] }}</td>
                             <td style="width:100px;">{{ $r['kegiatan'] }}</td>
-                            <td>{{ $r['absen'] }}</td>
+                            <td>{!! nl2br(e($r['absen'])) !!}</td>
                         </tr>
                     @endforeach
                 </tbody>

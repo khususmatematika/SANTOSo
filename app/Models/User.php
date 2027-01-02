@@ -46,6 +46,34 @@ class User extends Authenticatable
         return (bool) $this->is_admin_utama && $this->hasRole('admin');
     }
 
+    public function adalahAdminKurikulum(): bool
+    {
+        return $this->hasRole('admin_kurikulum');
+    }
+
+    public function adalahAdminKesiswaan(): bool
+    {
+        return $this->hasRole('admin_kesiswaan');
+    }
+
+    /** Admin Utama atau Admin Kurikulum: jadwal, pembelajaran, rombel, penilaian. */
+    public function bisaKurikulum(): bool
+    {
+        return $this->hasAnyRole(['admin', 'admin_kurikulum']);
+    }
+
+    /** Admin Utama atau Admin Kesiswaan: tatib, aturan poin, ekstra dan BI. */
+    public function bisaKesiswaan(): bool
+    {
+        return $this->hasAnyRole(['admin', 'admin_kesiswaan']);
+    }
+
+    /** Admin Bank Soal: Admin Utama dan Admin Kurikulum. */
+    public function adalahAdminBankSoal(): bool
+    {
+        return $this->adalahAdminUtama() || $this->adalahAdminKurikulum();
+    }
+
     protected static function booted(): void
     {
         // Username berubah => NIP guru ikut disesuaikan (angka = NIP, nama = kosong).

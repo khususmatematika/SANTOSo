@@ -142,7 +142,72 @@ class PortalController extends Controller
             'siswa' => $siswa ? ['id' => $siswa->id, 'nama' => $siswa->nama, 'nis' => $siswa->nis] : null,
             'tahunAjaran' => $ta,
             'data' => ($siswa && $ta) ? $rekap->detailPelanggaran($siswa->id, $ta->id) : null,
+            'bisaLapor' => $request->user()->hasRole('siswa'),
+            'jenisList' => $request->user()->hasRole('siswa') ? \App\Models\JenisPelanggaran::where('aktif', true)->orderBy('kode')->get(['id', 'kode', 'nama', 'kategori'])->map(fn ($j) => ['id' => $j->id, 'label' => "[{$j->kode}] {$j->nama}"]) : [],
+            'laporan' => ($siswa && $ta && $request->user()->hasRole('siswa')) ? \App\Models\LaporanPelanggaranSiswa::with('jenis')->where('siswa_id', $siswa->id)->where('tahun_ajaran_id', $ta->id)->orderByDesc('id')->limit(30)->get()->map(fn ($l) => [
+                'id' => $l->id,
+                'tanggal' => $l->tanggal->locale('id')->translatedFormat('d M Y'),
+                'jenis' => $l->jenis?->nama,
+                'uraian' => $l->uraian,
+                'status' => $l->status,
+                'catatan' => $l->catatan_tinjau,
+            ]) : [],
         ]);
+    }
+
+    /** Buku Tata Tertib (hanya baca). Skor pelanggaran dan tahapan SP diambil dari aturan poin tatib. */
+    public function aturan(Request $request): \Inertia\Response
+    {
+        return \Inertia\Inertia::render('Portal/BukuTatib', \App\Models\BukuTatibBab::isiBuku() + [
+            'pelanggaran' => \App\Models\JenisPelanggaran::where('aktif', true)->whereNotNull('kelompok')
+                ->orderBy('kelompok')->orderBy('no_urut')
+                ->get(['kode', 'kelompok', 'no_urut', 'nama', 'kategori', 'poin', 'langsung_dikembalikan']),
+            'tingkatSp' => \App\Models\TingkatSp::where('ambang_poin', '<', 1000000)->orderBy('ambang_poin')
+                ->get(['nama', 'ambang_poin', 'batas_atas', 'pembina', 'tindakan']),
+            'unduhUrl' => asset('dokumen/Buku-Tata-Tertib.pdf').'?v='.(@filemtime(public_path('dokumen/Buku-Tata-Tertib.pdf')) ?: 0),
+        ]);
+    }
+
+    /** Siswa melaporkan sendiri pelanggarannya; tatib yang menerima atau menolak. */
+    public function laporPelanggaran(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('siswa'), 403);
+
+        $siswa = Siswa::where('user_id', $request->user()->id)->firstOrFail();
+        $ta = TahunAjaran::aktif();
+        abort_unless($ta, 422, 'Belum ada tahun ajaran aktif.');
+
+        $v = $request->validate([
+            'jenis_pelanggaran_id' => ['nullable', 'integer', 'exists:jenis_pelanggaran,id'],
+            'tanggal' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:'.today()->subDays(30)->toDateString()],
+            'uraian' => ['required', 'string', 'min:10', 'max:600'],
+        ], [
+            'uraian.required' => 'Ceritakan pelanggaran yang kamu lakukan.',
+            'uraian.min' => 'Uraian terlalu singkat (minimal 10 huruf).',
+            'tanggal.before_or_equal' => 'Tanggal tidak boleh di masa depan.',
+            'tanggal.after_or_equal' => 'Laporan maksimal 30 hari ke belakang.',
+        ]);
+
+        $laporan = \App\Models\LaporanPelanggaranSiswa::create($v + ['tahun_ajaran_id' => $ta->id, 'siswa_id' => $siswa->id]);
+
+        try {
+            foreach (\App\Models\User::role('tatib')->get() as $u) {
+                \App\BankSoal\Support\Notify::to($u, 'Laporan pelanggaran dari siswa', $siswa->nama.' melaporkan pelanggarannya sendiri. Mohon ditinjau.', route('tatib.pelanggaran.index', ['tab' => 'laporan']), 'info');
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return back()->with('success', 'Laporan terkirim. Tatib akan meninjau dan memberi tahu kamu.');
+    }
+
+    public function laporanHapus(Request $request, \App\Models\LaporanPelanggaranSiswa $laporan): \Illuminate\Http\RedirectResponse
+    {
+        $siswa = Siswa::where('user_id', $request->user()->id)->firstOrFail();
+        abort_unless($laporan->siswa_id === $siswa->id && $laporan->status === 'menunggu', 403);
+        $laporan->delete();
+
+        return back()->with('success', 'Laporan dibatalkan.');
     }
 
     public function prestasi(Request $request, PrestasiService $layanan): Response
@@ -210,7 +275,7 @@ class PortalController extends Controller
             'peringkat' => $v['peringkat'],
             'penyelenggara' => $v['penyelenggara'] ?? null,
             'tanggal' => $v['tanggal'],
-            'piagam_path' => $file->store('piagam/'.$ta->id, 'public'),
+            'piagam_path' => $file->store('piagam/'.$ta->id, 'local'),
             'piagam_nama' => $file->getClientOriginalName(),
             'gunakan_poin' => (bool) ($v['gunakan_poin'] ?? false),
             'poin_usulan' => $layanan->poinUsulan($v['tingkat'], $v['jenis']),
@@ -226,7 +291,7 @@ class PortalController extends Controller
         abort_unless($prestasi->siswa_id === $siswa->id, 403);
         abort_unless(in_array($prestasi->status, ['menunggu_wali', 'ditolak_wali'], true), 422, 'Prestasi yang sudah diverifikasi tidak dapat dihapus.');
 
-        Storage::disk('public')->delete($prestasi->piagam_path);
+        Storage::disk('local')->delete($prestasi->piagam_path);
         $prestasi->delete();
 
         return back()->with('success', 'Prestasi dihapus.');
@@ -421,7 +486,7 @@ class PortalController extends Controller
         $request->merge(['no_whatsapp' => NomorWhatsapp::normalisasi($request->input('no_whatsapp')) ?? $request->input('no_whatsapp')]);
 
         $data = $request->validate([
-            'password' => [$wajibPassword ? 'required' : 'nullable', 'string', 'min:8', 'confirmed'],
+            'password' => [$wajibPassword ? 'required' : 'nullable', 'string', 'confirmed', new \App\Rules\KataSandiKuat($request->user()?->username)],
             'no_whatsapp' => ['required', 'string', 'regex:/^628[0-9]{7,13}$/'],
             'jenis_kelamin' => ['required', 'in:L,P'],
             'agama' => ['required', 'string', 'max:50'],

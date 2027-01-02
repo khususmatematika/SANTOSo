@@ -39,7 +39,9 @@ class JurnalMonitoringController extends Controller
                 ->get()
                 ->keyBy('jadwal_pelajaran_id');
 
-            $rows = $jadwal->map(function (JadwalPelajaran $j) use ($jurnal) {
+            $kegiatan = app(\App\Services\Jurnal\KegiatanSekolahService::class)->peta($jadwal, $tanggal);
+
+            $rows = $jadwal->map(function (JadwalPelajaran $j) use ($jurnal, $kegiatan) {
                 $jr = $jurnal->get($j->id);
 
                 return [
@@ -48,8 +50,8 @@ class JurnalMonitoringController extends Controller
                     'kelas' => $j->pembelajaran?->kelas?->nama_kelas ?? '-',
                     'mata_pelajaran' => $j->pembelajaran?->mataPelajaran?->nama ?? '-',
                     'guru' => $j->pembelajaran?->guru?->user?->nama ?? '-',
-                    'terisi' => $jr !== null,
-                    'materi' => $jr?->materi,
+                    'terisi' => $jr !== null || $kegiatan->has($j->id),
+                    'materi' => $jr?->materi ?? ($kegiatan->has($j->id) ? 'Kegiatan sekolah: '.$kegiatan->get($j->id) : null),
                     'jumlah_tidak_hadir' => $jr?->jumlah_tidak_hadir ?? 0,
                 ];
             })->values();

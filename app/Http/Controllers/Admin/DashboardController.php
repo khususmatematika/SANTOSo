@@ -50,10 +50,43 @@ class DashboardController extends Controller
                 'jurnal_hari_ini' => $jurnalHariIni,
             ],
             'tahunAjaranAktif' => $ta,
+            'peringatanSemester' => $this->peringatanSemester($ta),
+            'akses' => [
+                'utama' => auth()->user()->hasRole('admin'),
+                'kurikulum' => auth()->user()->hasRole('admin_kurikulum'),
+                'kesiswaan' => auth()->user()->hasRole('admin_kesiswaan'),
+            ],
             'langkah' => $this->langkahAwalSemester($ta),
             'namaPengguna' => auth()->user()->nama,
             'hariIni' => today()->locale('id')->translatedFormat('l, d F Y'),
         ]);
+    }
+
+    /** Peringatan bila hari ini di luar rentang tanggal semester aktif. Tidak mengubah semester aktif. */
+    private function peringatanSemester(?TahunAjaran $ta): ?array
+    {
+        if (! $ta) {
+            return null;
+        }
+
+        [$mulai, $selesai] = $ta->rentangSemester();
+        $nama = ucfirst((string) $ta->semester_aktif);
+
+        if (! $mulai || ! $selesai) {
+            return ['jenis' => 'info', 'teks' => "Tanggal semester {$nama} belum diisi (Tahun Ajaran > Edit)."];
+        }
+
+        $f = fn ($d) => $d->locale('id')->translatedFormat('j F Y');
+
+        if (today()->lt($mulai)) {
+            return ['jenis' => 'info', 'teks' => "Semester {$nama} baru dimulai {$f($mulai)}."];
+        }
+
+        if (today()->gt($selesai)) {
+            return ['jenis' => 'peringatan', 'teks' => "Semester {$nama} sudah berakhir pada {$f($selesai)}. Periksa apakah semester aktif perlu diganti."];
+        }
+
+        return null;
     }
 
     /**

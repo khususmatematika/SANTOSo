@@ -2,6 +2,7 @@
 import { reactive, ref, computed } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import LaporanSiswaPanel from '@/Components/Tatib/LaporanSiswaPanel.vue';
 import MaterialIcon from '@/Components/UI/MaterialIcon.vue';
 import Pagination from '@/Components/UI/Pagination.vue';
 import CatatModal from '@/Components/Pelanggaran/CatatModal.vue';
@@ -16,10 +17,14 @@ const props = defineProps({
     tingkatSp: Array,
     ambang: { type: Number, default: 3 },
     menunggu: { type: Number, default: 0 },
+    laporan: Object,
+    laporanStatus: String,
+    laporanMenunggu: { type: Number, default: 0 },
 });
 
 const page = usePage();
-const tab = ref(new URLSearchParams(page.url.split('?')[1] ?? '').get('tab') === 'rekap' ? 'rekap' : 'riwayat');
+const tabAwal = new URLSearchParams(page.url.split('?')[1] ?? '').get('tab');
+const tab = ref(['rekap', 'laporan'].includes(tabAwal) ? tabAwal : 'riwayat');
 const showCatat = ref(false);
 
 const f = reactive({
@@ -98,11 +103,19 @@ const rekapTersaring = computed(() => {
                     <MaterialIcon name="history" class="text-lg" />
                     Riwayat
                 </button>
+                <button @click="tab = 'laporan'" class="-mb-px inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium" :class="tab === 'laporan' ? 'border-b-2 border-primary-900 text-primary-900' : 'text-neutral-500 hover:text-neutral-700'">
+                    <MaterialIcon name="record_voice_over" class="text-lg" />
+                    Laporan Siswa
+                    <span v-if="laporanMenunggu" class="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">{{ laporanMenunggu }}</span>
+                </button>
                 <button @click="tab = 'rekap'" class="-mb-px inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium" :class="tab === 'rekap' ? 'border-b-2 border-primary-900 text-primary-900' : 'text-neutral-500 hover:text-neutral-700'">
                     <MaterialIcon name="leaderboard" class="text-lg" />
                     Rekap Poin &amp; SP
                 </button>
             </div>
+
+            <LaporanSiswaPanel v-if="tab === 'laporan'" :laporan="laporan" :status="laporanStatus" :menunggu="laporanMenunggu"
+                :jenis-list="jenisList.filter((j) => j.aktif).map((j) => ({ id: j.id, label: `[${j.kode}] ${j.nama} (${j.poin} poin)` }))" />
 
             <!-- Riwayat -->
             <div v-if="tab === 'riwayat'" class="space-y-4">
@@ -169,12 +182,13 @@ const rekapTersaring = computed(() => {
             </div>
 
             <!-- Rekap -->
-            <div v-else class="space-y-4">
+            <div v-else-if="tab === 'rekap'" class="space-y-4">
                 <div class="flex flex-col gap-2 sm:flex-row">
                     <div class="relative w-full sm:max-w-xs">
                         <MaterialIcon name="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                         <input v-model="cariRekap" type="text" placeholder="Cari nama, NIS, atau kelas..." class="input-field w-full pl-10" />
                     </div>
+                    <a :href="route('tatib.pelanggaran.rekap-unduh')" class="btn-primary inline-flex items-center justify-center gap-1.5 sm:ml-auto"><MaterialIcon name="download" class="text-lg" /> Unduh Excel</a>
                     <select v-model="spFilter" class="input-field sm:max-w-[12rem]">
                         <option value="">Semua</option>
                         <option value="sp">Sudah SP</option>

@@ -100,24 +100,42 @@ class JurnalController extends Controller
 
         $label = ['tidak_masuk' => 'Tidak Masuk', 'sakit' => 'Sakit', 'izin' => 'Izin', 'alpa' => 'Alpa'];
 
-        $perKelas = $jurnals
-            ->groupBy(fn (JurnalMengajar $j) => $j->pembelajaran?->kelas?->nama_kelas ?? '-')
-            ->sortKeys(SORT_NATURAL)
-            ->map(fn ($items) => $items->values()->map(function (JurnalMengajar $j, int $i) use ($label) {
-                $absen = $j->presensi
-                    ->filter(fn ($pr) => isset($label[$pr->status]))
-                    ->sortBy(fn ($pr) => $pr->siswa?->nama)
-                    ->map(fn ($pr) => ($pr->siswa?->nama ?? '-').' ('.$label[$pr->status].')')
-                    ->implode(', ');
+        $entri = $jurnals->map(function (JurnalMengajar $j) use ($label) {
+            $absen = $j->presensi
+                ->filter(fn ($pr) => isset($label[$pr->status]))
+                ->sortBy(fn ($pr) => $pr->siswa?->nama)
+                ->map(fn ($pr) => ($pr->siswa?->nama ?? '-').' ('.$label[$pr->status].')')
+                ->implode("\n");
 
-                return [
-                    'no' => $i + 1,
-                    'tanggal' => $j->tanggal->locale('id')->translatedFormat('d F Y'),
-                    'materi' => $j->materi,
-                    'kegiatan' => $j->catatan,
-                    'absen' => $absen !== '' ? $absen : 'Nihil (semua hadir)',
-                ];
-            }));
+            return [
+                'kelas' => $j->pembelajaran?->kelas?->nama_kelas ?? '-',
+                'urut' => $j->tanggal->toDateString().' '.substr((string) $j->jam_mulai, 0, 5),
+                'tanggal' => $j->tanggal->locale('id')->translatedFormat('d F Y'),
+                'materi' => $j->materi,
+                'kegiatan' => $j->catatan,
+                'absen' => $absen !== '' ? $absen : 'Nihil (semua hadir)',
+            ];
+        });
+
+        // Jam mengajar yang bertepatan dengan kegiatan sekolah (diisikan admin) ikut tercetak.
+        if ($guru && $ta) {
+            $entri = $entri->concat(
+                app(\App\Services\Jurnal\JurnalGuruService::class)->barisKegiatan($guru, $ta, $awal, $pembelajaranId)
+                    ->map(fn (array $r) => [
+                        'kelas' => $r['kelas'],
+                        'urut' => $r['tanggal'].' '.substr($r['jam'], 0, 5),
+                        'tanggal' => \Carbon\Carbon::parse($r['tanggal'])->locale('id')->translatedFormat('d F Y'),
+                        'materi' => $r['materi'],
+                        'kegiatan' => '',
+                        'absen' => '-',
+                    ])
+            );
+        }
+
+        $perKelas = $entri
+            ->groupBy('kelas')
+            ->sortKeys(SORT_NATURAL)
+            ->map(fn ($items) => $items->sortBy('urut')->values()->map(fn (array $e, int $i) => ['no' => $i + 1] + $e));
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('cetak.jurnal-guru', [
             'pengaturan' => \App\Models\PengaturanCetak::instance(),
@@ -127,7 +145,7 @@ class JurnalController extends Controller
             'cakupan' => $pembelajaranId && $perKelas->isNotEmpty() ? $perKelas->keys()->first() : 'Seluruh Kelas',
             'perKelas' => $perKelas,
             'tanggalCetak' => now()->locale('id')->translatedFormat('d F Y'),
-        ])->setPaper('a4', 'portrait');
+        ])->setPaper('a4', 'landscape');
 
         return $pdf->stream("jurnal-mengajar-{$bulan}.pdf");
     }
@@ -161,7 +179,13 @@ class JurnalController extends Controller
         $disp = $this->dispensasi->untukSesi($siswa->pluck('id')->all(), $tanggal, $jadwal->jam_mulai, $jadwal->jam_selesai);
 
         // Siswa yang tercatat sakit/izin di buku tamu perizinan pada tanggal ini.
-        $izin = $this->izin->untukTanggal($siswa->pluck('id')->all(), $tanggal);
+        $izin = $this->izin->untukTanggal($siswa->pluck('id')->all(), $tanggal, $jadwal->jam_mulai);
+
+        // Siswa yang tercatat terlambat pada sesi ini (tiba sebelum sesi selesai dan sesuai sesi masuknya).
+        $terlambat = \App\Models\KeterlambatanSiswa::whereIn('siswa_id', $siswa->pluck('id'))->whereDate('tanggal', $tanggal->toDateString())
+            ->where('jam_datang', '<', $jadwal->jam_selesai)
+            ->where(fn ($q) => $q->where('jadwal_pelajaran_id', $jadwal->id)->orWhere('jam_datang', '>=', $jadwal->jam_mulai))
+            ->get()->keyBy('siswa_id');
 
         return Inertia::render('Guru/Jurnal/Form', [
             'jadwal' => [
@@ -181,7 +205,7 @@ class JurnalController extends Controller
                 'materi' => $jurnal?->materi ?? '',
                 'catatan' => $jurnal?->catatan ?? '',
             ],
-            'siswa' => $siswa->map(function ($s) use ($presensi, $disp, $izin) {
+            'siswa' => $siswa->map(function ($s) use ($presensi, $disp, $izin, $terlambat) {
                 $pr = $presensi->get($s->id);
 
                 // Izin dari buku tamu: terkunci sebagai sakit/izin, kecuali tatib sudah menetapkan status lain secara manual.
@@ -210,6 +234,7 @@ class JurnalController extends Controller
                     'status' => $d ? 'dispen' : ($pr?->status_awal ?? 'hadir'),
                     'keterangan' => $d ? DispensasiService::keterangan($d) : ($pr?->keterangan ?? ''),
                     'dispensasi' => $d ? ['alasan' => $d->alasan, 'oleh' => $d->pembuat?->nama] : null,
+                    'terlambat' => ($tl = $terlambat->get($s->id)) ? ['jam' => substr($tl->jam_datang, 0, 5), 'alasan' => $tl->alasan] : null,
                     'terkunci' => $terkunci,
                     'status_final' => $pr?->status,
                     'catatan_tatib' => $pr?->catatan_tatib,
@@ -263,7 +288,7 @@ class JurnalController extends Controller
         $idKelas = $siswaKelas->pluck('id')->all();
 
         $disp = $this->dispensasi->untukSesi($idKelas, $tanggal, $jadwal->jam_mulai, $jadwal->jam_selesai);
-        $izin = $this->izin->untukTanggal($idKelas, $tanggal);
+        $izin = $this->izin->untukTanggal($idKelas, $tanggal, $jadwal->jam_mulai);
 
         $galatPresensi = [];
         $input = collect();
@@ -463,6 +488,11 @@ class JurnalController extends Controller
             $nama = config('santoso.hari')[$jadwal->hari] ?? '-';
 
             return [null, "Tanggal tidak sesuai hari jadwal ({$nama})."];
+        }
+
+        $jadwal->loadMissing('pembelajaran.kelas');
+        if ($kegiatan = app(\App\Services\Jurnal\KegiatanSekolahService::class)->untukJadwal($jadwal, $tanggal)) {
+            return [null, "Pada jam ini ada kegiatan sekolah ({$kegiatan}), jurnal terisi otomatis dan tidak perlu diisi."];
         }
 
         return [$tanggal, null];

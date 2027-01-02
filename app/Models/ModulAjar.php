@@ -28,7 +28,7 @@ class ModulAjar extends Model
 
     public function fileUrl(): string
     {
-        return Storage::disk('public')->url($this->file_path);
+        return route('berkas.modul', $this->id, false);
     }
 
     public static function ukuranTeks(int $b): string

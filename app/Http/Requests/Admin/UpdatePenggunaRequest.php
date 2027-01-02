@@ -32,7 +32,7 @@ class UpdatePenggunaRequest extends FormRequest
             'username' => ['required', 'string', 'max:50', Rule::unique('users', 'username')->ignore($penggunaId)],
             'nama' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($penggunaId)],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['nullable', 'string', new \App\Rules\KataSandiKuat($this->input('username'))],
             'status' => ['required', Rule::in(['aktif', 'nonaktif'])],
             'nip' => ['nullable', 'string', 'max:30'],
             ...$this->aturanRole(),

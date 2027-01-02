@@ -23,7 +23,7 @@ class StorePenggunaRequest extends FormRequest
             'username' => ['required', 'string', 'max:50', 'unique:users,username'],
             'nama' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', new \App\Rules\KataSandiKuat($this->input('username'))],
             'status' => ['required', Rule::in(['aktif', 'nonaktif'])],
             'nip' => ['nullable', 'string', 'max:30'],
             ...$this->aturanRole(),

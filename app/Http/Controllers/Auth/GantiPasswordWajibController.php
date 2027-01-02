@@ -30,7 +30,7 @@ class GantiPasswordWajibController extends Controller
         $user = $request->user();
 
         $data = $request->validate([
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', new \App\Rules\KataSandiKuat($request->user()?->username)],
         ], [
             'password.required' => 'Kata sandi baru wajib diisi.',
             'password.min' => 'Kata sandi baru minimal 8 karakter.',

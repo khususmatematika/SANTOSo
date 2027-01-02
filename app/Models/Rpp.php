@@ -35,6 +35,6 @@ class Rpp extends Model
 
     public function fileUrl(): string
     {
-        return Storage::disk('public')->url($this->file_path);
+        return route('berkas.rpp', $this->id, false);
     }
 }

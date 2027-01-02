@@ -54,7 +54,7 @@ class BeralihAkunController extends Controller
         return Inertia::render('Admin/BeralihAkun/Index', [
             'pengguna' => $pengguna,
             'filters' => ['q' => $q, 'role' => $role],
-            'roleOptions' => ['guru', 'tatib', 'bk', 'piket', 'kepala_sekolah', 'siswa', 'orang_tua'],
+            'roleOptions' => ['admin_kurikulum', 'admin_kesiswaan', 'guru', 'tatib', 'bk', 'piket', 'ekstra_bi', 'kepala_sekolah', 'siswa', 'orang_tua'],
         ]);
     }
 

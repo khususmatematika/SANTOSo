@@ -2,6 +2,7 @@
 import { reactive, ref, onMounted, onBeforeUnmount } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { cetakSurat } from '@/utils/cetak.js';
 import MaterialIcon from '@/Components/UI/MaterialIcon.vue';
 import Pagination from '@/Components/UI/Pagination.vue';
 
@@ -12,6 +13,8 @@ const props = defineProps({
     hariIni: String,
 });
 
+const tambahHari0 = (iso) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-CA'); };
+
 const form = useForm({
     nama_tamu: '',
     status_tamu: 'orang_tua',
@@ -19,7 +22,7 @@ const form = useForm({
     jenis: 'sakit',
     keterangan: '',
     tanggal_mulai: props.hariIni,
-    tanggal_selesai: props.hariIni,
+    tanggal_selesai: tambahHari0(props.hariIni),
 });
 
 // Siswa terpilih (untuk chip) dan pencarian
@@ -60,8 +63,19 @@ function lepas(s) {
     form.siswa_ids = terpilih.value.map((x) => x.id);
 }
 
+const tambahHari = (iso, n) => {
+    const d = new Date(iso + 'T00:00:00');
+    d.setDate(d.getDate() + n);
+    return d.toLocaleDateString('en-CA');
+};
+
+// Izin sakit berlaku 2 hari (hari ini + besok); izin biasa 1 hari. Dapat diubah manual.
+function aturDurasi() {
+    form.tanggal_selesai = tambahHari(form.tanggal_mulai, form.jenis === 'sakit' ? 1 : 0);
+}
+
 function ubahMulai() {
-    if (form.tanggal_selesai < form.tanggal_mulai) form.tanggal_selesai = form.tanggal_mulai;
+    aturDurasi();
 }
 
 function simpan() {
@@ -71,7 +85,7 @@ function simpan() {
             form.reset('nama_tamu', 'keterangan');
             form.siswa_ids = [];
             form.tanggal_mulai = props.hariIni;
-            form.tanggal_selesai = props.hariIni;
+            aturDurasi();
             terpilih.value = [];
         },
     });
@@ -94,14 +108,32 @@ function hapus(r) {
     if (!confirm(`Hapus catatan izin ${r.siswa_nama}? Kehadiran di jurnal guru yang berasal dari catatan ini dikembalikan menjadi hadir.`)) return;
     router.delete(route('buku-tamu.destroy', r.id), { preserveScroll: true });
 }
+
+function cetakSurat1(r) {
+    cetakSurat({
+        judul: 'KETERANGAN ' + (r.jenis === 'sakit' ? 'SAKIT' : 'IZIN') + ' SISWA', sekolah: 'SMA Negeri 1 Turen',
+        pembuka: 'Telah datang ke sekolah untuk melaporkan perizinan siswa berikut:',
+        baris: [['Nama siswa', r.siswa_nama], ['NIS', r.siswa_nis], ['Kelas', r.kelas], ['Status', r.jenis === 'sakit' ? 'Sakit' : 'Izin'], ['Tanggal izin', r.satu_hari ? r.tanggal_mulai : r.tanggal_mulai + ' s.d. ' + r.tanggal_selesai], ['Keterangan', r.keterangan || '-'], ['Pelapor', r.nama_tamu + ' (' + r.status_tamu + ')'], ['Waktu kunjungan', r.waktu]],
+        ttd: ['Petugas Tatib'],
+    });
+}
+
+function cetakDaftarIni() {
+    const q = new URLSearchParams({ format: 'xlsx' });
+    ['dari', 'sampai', 'jenis', 'cari'].forEach((k) => f[k] && q.set(k, f[k]));
+    window.location.href = route('buku-tamu.cetak') + '?' + q.toString();
+}
 </script>
 
 <template>
     <AppLayout title="Buku Tamu Izin">
         <div class="space-y-6 p-4 md:p-6">
-            <div>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
                 <h1 class="text-2xl font-bold tracking-tight text-neutral-900">Buku Tamu Perizinan</h1>
                 <p class="mt-1 text-sm text-neutral-500">Catat orang tua/wali yang melaporkan siswa sakit atau izin. Status langsung masuk ke jurnal guru dan verifikasi kehadiran pada tanggal izin.</p>
+                </div>
+                <button type="button" class="btn-primary inline-flex shrink-0 items-center gap-1.5" @click="cetakDaftarIni"><MaterialIcon name="download" class="text-lg" /> Unduh Excel</button>
             </div>
 
             <form class="card space-y-4 p-4 md:p-5" @submit.prevent="simpan">
@@ -151,8 +183,8 @@ function hapus(r) {
                     <div>
                         <label class="mb-1 block text-sm font-medium text-neutral-700">Jenis</label>
                         <div class="flex gap-2">
-                            <button type="button" class="flex-1 rounded-lg border px-3 py-2 text-sm font-semibold" :class="form.jenis === 'sakit' ? 'border-primary-700 bg-primary-50 text-primary-800' : 'border-neutral-300 text-neutral-600'" @click="form.jenis = 'sakit'">Sakit</button>
-                            <button type="button" class="flex-1 rounded-lg border px-3 py-2 text-sm font-semibold" :class="form.jenis === 'izin' ? 'border-primary-700 bg-primary-50 text-primary-800' : 'border-neutral-300 text-neutral-600'" @click="form.jenis = 'izin'">Izin</button>
+                            <button type="button" class="flex-1 rounded-lg border px-3 py-2 text-sm font-semibold" :class="form.jenis === 'sakit' ? 'border-primary-700 bg-primary-50 text-primary-800' : 'border-neutral-300 text-neutral-600'" @click="form.jenis = 'sakit'; aturDurasi()">Sakit</button>
+                            <button type="button" class="flex-1 rounded-lg border px-3 py-2 text-sm font-semibold" :class="form.jenis === 'izin' ? 'border-primary-700 bg-primary-50 text-primary-800' : 'border-neutral-300 text-neutral-600'" @click="form.jenis = 'izin'; aturDurasi()">Izin</button>
                         </div>
                     </div>
                     <div>
@@ -163,6 +195,7 @@ function hapus(r) {
                     <div>
                         <label class="mb-1 block text-sm font-medium text-neutral-700">Sampai tanggal</label>
                         <input v-model="form.tanggal_selesai" type="date" :min="form.tanggal_mulai" class="input-field w-full" />
+                        <p v-if="form.jenis === 'sakit'" class="mt-1 text-xs text-neutral-400">Izin sakit berlaku 2 hari.</p>
                         <p v-if="form.errors.tanggal_selesai" class="mt-1 text-xs text-danger">{{ form.errors.tanggal_selesai }}</p>
                     </div>
                 </div>
@@ -214,7 +247,10 @@ function hapus(r) {
                             <p class="text-xs text-neutral-500">Tanggal izin: {{ r.satu_hari ? r.tanggal_mulai : r.tanggal_mulai + ' s.d. ' + r.tanggal_selesai }}</p>
                             <p class="text-xs text-neutral-400">Tamu: {{ r.nama_tamu }} ({{ r.status_tamu }}) - datang {{ r.waktu }} - dicatat {{ r.pencatat }}</p>
                         </div>
-                        <button class="btn-icon btn-icon-danger shrink-0" title="Hapus" @click="hapus(r)"><MaterialIcon name="delete" class="text-lg" /></button>
+                        <div class="flex shrink-0 gap-1">
+                            <button class="btn-icon" title="Cetak keterangan" @click="cetakSurat1(r)"><MaterialIcon name="print" class="text-lg" /></button>
+                            <button class="btn-icon btn-icon-danger" title="Hapus" @click="hapus(r)"><MaterialIcon name="delete" class="text-lg" /></button>
+                        </div>
                     </div>
                 </div>
 

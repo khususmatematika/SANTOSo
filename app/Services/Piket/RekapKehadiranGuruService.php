@@ -98,7 +98,7 @@ class RekapKehadiranGuruService
                 $gid = (int) $p->guru_id;
                 $kunci = $j->id.'|'.$tglStr;
 
-                if ($jurnal->has($kunci)) {
+                if ($jurnal->has($kunci) || app(\App\Services\Jurnal\KegiatanSekolahService::class)->untukJadwal($j, $tgl)) {
                     $status = 'hadir';
                 } elseif ($k = $kehadiran->get($gid.'|'.$tglStr)) {
                     $status = $k === 'hadir' ? 'belum_jurnal' : $k;

@@ -14,11 +14,14 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const labelRole = {
-    admin: 'Kurikulum (Admin)',
+    admin: 'Admin Utama',
+    admin_kurikulum: 'Admin Kurikulum',
+    admin_kesiswaan: 'Admin Kesiswaan',
     guru: 'Guru',
     tatib: 'Petugas Tatib',
     bk: 'Guru BK',
     piket: 'Piket KBM',
+    ekstra_bi: 'Ekstra dan BI',
     kepala_sekolah: 'Kepala Sekolah',
     siswa: 'Siswa',
     orang_tua: 'Orang Tua',

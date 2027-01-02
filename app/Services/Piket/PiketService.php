@@ -69,8 +69,10 @@ class PiketService
             ->get()
             ->groupBy('guru_id');
 
-        $sesi = $jadwal->map(function (JadwalPelajaran $j) use ($jurnal, $tanggal, $tugas) {
-            $terisi = $jurnal->has($j->id);
+        $kegiatan = app(\App\Services\Jurnal\KegiatanSekolahService::class)->peta($jadwal, $tanggal);
+
+        $sesi = $jadwal->map(function (JadwalPelajaran $j) use ($jurnal, $tanggal, $tugas, $kegiatan) {
+            $terisi = $jurnal->has($j->id) || $kegiatan->has($j->id);
             $t = $tugas->get($j->id);
 
             return [
@@ -81,7 +83,7 @@ class PiketService
                 'kelas' => $j->pembelajaran?->kelas?->nama_kelas ?? '-',
                 'mata_pelajaran' => $j->pembelajaran?->mataPelajaran?->nama ?? '-',
                 'status' => $terisi ? 'terisi' : ($t ? 'tugas' : $this->statusSesi($tanggal, $j, false)),
-                'materi' => $jurnal->get($j->id)?->materi,
+                'materi' => $jurnal->get($j->id)?->materi ?? ($kegiatan->has($j->id) ? 'Kegiatan sekolah: '.$kegiatan->get($j->id) : null),
                 'tugas_judul' => $t?->judul,
             ];
         });

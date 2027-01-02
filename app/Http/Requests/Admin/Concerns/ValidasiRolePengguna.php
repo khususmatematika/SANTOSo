@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 trait ValidasiRolePengguna
 {
     /** Daftar role yang dikenal sistem (admin = Kurikulum). */
-    public const DAFTAR_ROLE = ['admin', 'guru', 'tatib', 'bk', 'piket', 'kepala_sekolah', 'siswa', 'orang_tua'];
+    public const DAFTAR_ROLE = ['admin', 'admin_kurikulum', 'admin_kesiswaan', 'guru', 'tatib', 'bk', 'piket', 'kepala_sekolah', 'siswa', 'orang_tua', 'ekstra_bi'];
 
     protected function aturanRole(): array
     {

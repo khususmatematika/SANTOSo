@@ -4,6 +4,7 @@ import { router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import MaterialIcon from '@/Components/UI/MaterialIcon.vue';
 import GrafikGaris from '@/Components/UI/GrafikGaris.vue';
+import { waLink, waTampil } from '@/utils/wa';
 
 const props = defineProps({
     profil: Object,
@@ -121,6 +122,7 @@ const fmt = (v) => (v === null || v === undefined ? '-' : Number(v).toFixed(2));
                         <span class="rounded-full bg-neutral-100 px-2.5 py-1">NIS {{ profil.siswa.nis }}</span>
                         <span class="rounded-full bg-neutral-100 px-2.5 py-1">NISN {{ profil.siswa.nisn }}</span>
                         <span v-if="profil.siswa.agama" class="rounded-full bg-neutral-100 px-2.5 py-1">{{ profil.siswa.agama }}</span>
+                        <a v-if="profil.siswa.no_whatsapp" :href="waLink(profil.siswa.no_whatsapp)" target="_blank" rel="noopener" class="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 font-medium text-green-700 hover:bg-green-100"><MaterialIcon name="chat" class="text-sm" /> WA {{ waTampil(profil.siswa.no_whatsapp) }}</a>
                     </div>
                 </div>
 

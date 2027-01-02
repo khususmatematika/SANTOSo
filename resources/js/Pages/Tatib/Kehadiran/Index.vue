@@ -18,11 +18,12 @@ const f = reactive({
     sampai: props.filters.sampai,
     status: props.filters.status,
     kelas: props.filters.kelas ?? '',
+    tingkat: props.filters.tingkat ?? '',
     cari: props.filters.cari ?? '',
 });
 
 function terapkan() {
-    router.get(route('tatib.kehadiran.index'), { ...f, kelas: f.kelas || undefined, cari: f.cari || undefined }, { preserveState: true, replace: true });
+    router.get(route('tatib.kehadiran.index'), { ...f, kelas: f.kelas || undefined, tingkat: (f.kelas ? '' : f.tingkat) || undefined, cari: f.cari || undefined }, { preserveState: true, replace: true });
 }
 
 const STATUS_PILIHAN = [
@@ -49,6 +50,10 @@ watch(
 function berubah(row) {
     const e = edit[row.id];
     return e && (e.status !== row.status || (e.catatan ?? '') !== (row.catatan_tatib ?? ''));
+}
+
+function panggil(r) {
+    router.post(route('panggilan.cepat'), { siswa_id: r.siswa_id, alasan: 'Verifikasi kehadiran ' + r.label_tanggal }, { preserveScroll: true });
 }
 
 function simpan(row) {
@@ -86,18 +91,25 @@ function terapkanMassal() {
                     <h1 class="text-2xl font-bold tracking-tight text-neutral-900">Verifikasi Kehadiran</h1>
                     <p class="mt-1 text-sm text-neutral-500">Siswa yang diisi "tidak masuk" oleh guru. Tetapkan status final: sakit, izin, atau alpa.</p>
                 </div>
+                <a :href="route('tatib.kehadiran.rekap-unduh', { tingkat: f.kelas ? undefined : (f.tingkat || undefined), kelas: f.kelas || undefined })" class="btn-primary inline-flex shrink-0 items-center gap-1.5 self-start sm:self-auto"><MaterialIcon name="download" class="text-lg" /> Rekap Kehadiran (Excel)</a>
                 <span class="badge shrink-0 gap-1 self-start bg-orange-100 px-3 py-1 text-sm text-orange-700 sm:self-auto">
                     <MaterialIcon name="pending_actions" class="text-base" />
                     {{ belumDiverifikasi }} menunggu verifikasi
                 </span>
             </div>
 
-            <div class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
+            <div class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
                 <input v-model="f.dari" type="date" class="input-field" />
                 <input v-model="f.sampai" type="date" class="input-field" />
+                <select v-model="f.tingkat" class="input-field" @change="f.kelas = ''">
+                    <option value="">Semua tingkat (X, XI, XII)</option>
+                    <option value="10">Semua kelas X</option>
+                    <option value="11">Semua kelas XI</option>
+                    <option value="12">Semua kelas XII</option>
+                </select>
                 <select v-model="f.kelas" class="input-field">
-                    <option value="">Semua kelas</option>
-                    <option v-for="k in kelasList" :key="k.id" :value="k.id">{{ k.nama }}</option>
+                    <option value="">Semua rombel{{ f.tingkat ? ' tingkat ' + f.tingkat : '' }}</option>
+                    <option v-for="k in kelasList.filter((x) => !f.tingkat || x.tingkat === f.tingkat)" :key="k.id" :value="k.id">{{ k.nama }}</option>
                 </select>
                 <select v-model="f.status" class="input-field">
                     <option value="tidak_masuk">Belum diverifikasi</option>
@@ -146,7 +158,9 @@ function terapkanMassal() {
                         <div class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-neutral-900">{{ r.siswa_nama }} <span v-if="r.dari_buku_tamu" class="badge bg-blue-100 text-blue-700">Buku tamu</span></p>
+                                    <p class="font-semibold text-neutral-900">{{ r.siswa_nama }} <span v-if="r.dari_buku_tamu" class="badge bg-blue-100 text-blue-700">Buku tamu</span>
+                                    <span v-if="r.sisa_hari !== null && r.sisa_hari !== undefined" class="badge" :class="r.sisa_hari <= 1 ? 'bg-red-100 text-danger' : 'bg-amber-100 text-amber-700'">{{ r.sisa_hari === 0 ? 'Hari terakhir konfirmasi' : 'Sisa ' + r.sisa_hari + ' hari' }}</span>
+                                    <span v-if="r.sakit_kemarin" class="badge bg-green-100 text-green-700" title="Izin sakit berlaku 2 hari">Sakit sebelumnya: bisa dikonfirmasi Sakit</span></p>
                                     <p class="text-xs text-neutral-400">{{ r.siswa_nis }} &middot; {{ r.kelas }}</p>
                                 </div>
                                 <span class="badge shrink-0" :class="kelasStatus(r.status)">{{ labelStatus(r.status) }}</span>
@@ -163,6 +177,7 @@ function terapkanMassal() {
                                     <MaterialIcon name="save" class="text-lg" />
                                     Simpan
                                 </button>
+                                <button type="button" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-800" @click="panggil(r)"><MaterialIcon name="campaign" class="text-lg" /> Panggil siswa</button>
                             </div>
                         </div>
                     </div>
@@ -186,7 +201,9 @@ function terapkanMassal() {
                             <tr v-for="r in presensi.data" :key="r.id" class="align-top hover:bg-neutral-50">
                                 <td class="px-4 py-3"><input type="checkbox" v-model="terpilih" :value="r.id" class="rounded border-neutral-300 text-primary-700" /></td>
                                 <td class="px-4 py-3">
-                                    <p class="font-medium text-neutral-900">{{ r.siswa_nama }} <span v-if="r.dari_buku_tamu" class="badge bg-blue-100 text-blue-700">Buku tamu</span></p>
+                                    <p class="font-medium text-neutral-900">{{ r.siswa_nama }} <span v-if="r.dari_buku_tamu" class="badge bg-blue-100 text-blue-700">Buku tamu</span>
+                                    <span v-if="r.sisa_hari !== null && r.sisa_hari !== undefined" class="badge" :class="r.sisa_hari <= 1 ? 'bg-red-100 text-danger' : 'bg-amber-100 text-amber-700'">{{ r.sisa_hari === 0 ? 'Hari terakhir konfirmasi' : 'Sisa ' + r.sisa_hari + ' hari' }}</span>
+                                    <span v-if="r.sakit_kemarin" class="badge bg-green-100 text-green-700" title="Izin sakit berlaku 2 hari">Sakit sebelumnya: bisa dikonfirmasi Sakit</span></p>
                                     <p class="text-xs text-neutral-400">{{ r.siswa_nis }} &middot; {{ r.kelas }}</p>
                                     <span class="badge mt-1" :class="kelasStatus(r.status)">{{ labelStatus(r.status) }}</span>
                                 </td>
@@ -205,6 +222,7 @@ function terapkanMassal() {
                                             <MaterialIcon name="save" class="text-lg" />
                                             Simpan
                                         </button>
+                                        <button type="button" class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-800 hover:bg-primary-100" title="Panggil siswa sekarang" @click="panggil(r)"><MaterialIcon name="campaign" class="text-lg" /> Panggil</button>
                                     </div>
                                 </td>
                             </tr>

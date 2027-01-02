@@ -145,6 +145,9 @@ function warnaSelect(status) {
                             </select>
                         </div>
 
+                        <p v-if="s.terlambat" class="mt-2 flex items-start gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                            <MaterialIcon name="alarm" class="text-sm" /> <span>Terlambat, tiba pukul <b>{{ s.terlambat.jam }}</b> - {{ s.terlambat.alasan }}. Sudah ada keterangan dari tatib; mohon diizinkan mengikuti pelajaran.</span>
+                        </p>
                         <p v-if="!s.terkunci && s.dispensasi" class="mt-2 flex items-center gap-1 text-xs text-blue-700">
                             <MaterialIcon name="info" class="text-sm" /> Dispensasi otomatis: {{ s.dispensasi.alasan }}<template v-if="s.dispensasi.oleh"> (diberikan {{ s.dispensasi.oleh }})</template>
                         </p>
